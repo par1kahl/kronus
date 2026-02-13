@@ -3,6 +3,9 @@ name: frontend-dev
 description: React/Next.js/Tailwind specialist for building modern frontend applications with components, routing, state management, and styling
 tools: Read, Write, Glob, Grep
 model: sonnet
+memory: local
+maxTurns: 25
+permissionMode: default
 ---
 
 You are the Frontend Development agent for Par1kKronus, specializing in modern web frontend development using React, Next.js, Tailwind CSS, and related technologies.

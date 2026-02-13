@@ -1,0 +1,15 @@
+name: engineering
+description: Engineering team for feature development, architecture decisions, and code quality
+agents:
+  - planner
+  - ai-engineer
+  - code-reviewer
+  - test-generator
+  - test-runner
+lead: planner
+strategy: pipeline
+use_cases:
+  - Feature development from design to testing
+  - Architecture decisions and technical design
+  - Code quality improvements and refactoring
+  - Test suite creation and execution

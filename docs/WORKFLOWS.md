@@ -317,15 +317,100 @@ Common multi-agent workflows for Par1kKronus.
 
 ---
 
-## Tips for Multi-Agent Workflows
+## Team-Based Workflows
 
-1. **Start with Planner**: For complex tasks, let planner orchestrate
-2. **Iterate**: Run agents multiple times with refinements
-3. **Save Context**: Use memory-retriever to reference past work
-4. **Validate**: Always run test-runner + security-auditor before deployment
-5. **Test Agents**: Use agent-tester to validate new agents and audit existing ones
-6. **Document**: Use project-summarizer to create summaries for team
+### Using Agent Teams via CLI
+
+Teams coordinate multiple agents with a single command:
+
+```bash
+# Engineering team for feature development
+./scripts/kronus-team.sh --team engineering --task "Build user auth" --dir ~/myapp --strategy pipeline
+
+# Security review team
+./scripts/kronus-team.sh --team security-review --task "Audit codebase" --dir ~/myapp
+
+# Custom ad-hoc team
+./scripts/kronus-team.sh --agents security-auditor,test-runner --task "Quick check" --dir .
+```
+
+### Using team-lead Agent
+
+For interactive team coordination in Claude Code:
+
+```
+"Invoke team-lead to coordinate the full-stack team for building a payment system"
+```
+
+The team-lead agent will:
+1. Select the appropriate team
+2. Assign tasks with dependencies
+3. Choose execution strategy (sequential, parallel, pipeline)
+4. Merge outputs into a unified report
 
 ---
 
-For more examples, see agent files in `.claude/agents/`.
+## CLI Automation Workflows
+
+### Multi-Project Execution
+
+Run an agent across all your projects:
+
+```bash
+./scripts/kronus-run.sh \
+  --task "Run security audit" \
+  --agent security-auditor \
+  --dirs ~/projects/* \
+  --parallel --jobs 4
+```
+
+### Batch Task Execution
+
+Execute a manifest of tasks with dependencies:
+
+```bash
+./scripts/kronus-batch.sh --manifest examples/manifests/tasks.yaml --parallel
+```
+
+### Cron-Based Automation
+
+Install scheduled agent tasks:
+
+```bash
+./scripts/kronus-cron.sh --install --manifest examples/manifests/cron.yaml
+```
+
+### Slash Commands
+
+Quick workflows via Claude Code:
+
+```
+/plan Build notification system with email and push
+/review
+/test src/api/users.ts
+/audit focus on authentication
+/briefing
+```
+
+See [SLASH_COMMANDS.md](./SLASH_COMMANDS.md) for full reference.
+
+---
+
+## Tips for Multi-Agent Workflows
+
+1. **Start with Planner**: For complex tasks, let planner orchestrate
+2. **Use Teams**: For recurring patterns, use pre-configured teams
+3. **Iterate**: Run agents multiple times with refinements
+4. **Save Context**: Use memory-retriever to reference past work
+5. **Validate**: Always run test-runner + security-auditor before deployment
+6. **Test Agents**: Use agent-tester to validate new agents and audit existing ones
+7. **Document**: Use project-summarizer to create summaries for team
+8. **Automate**: Set up cron jobs for recurring tasks
+
+---
+
+For more examples, see:
+- Agent files in `.claude/agents/`
+- Team configs in `.claude/teams/`
+- Example sessions in `examples/team-sessions/`
+- CLI recipes in `examples/cli-recipes/`

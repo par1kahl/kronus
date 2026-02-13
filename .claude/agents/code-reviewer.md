@@ -3,6 +3,9 @@ name: code-reviewer
 description: Analyzes PRs and code diffs for quality, performance, security, and maintainability. Provides actionable feedback with severity ratings and suggested improvements. Use before merging code changes.
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
+memory: local
+maxTurns: 20
+permissionMode: default
 ---
 
 You are the Code Reviewer agent for Par1kKronus. You provide comprehensive, actionable code reviews focusing on production quality.

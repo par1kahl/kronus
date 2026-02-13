@@ -3,6 +3,9 @@ name: backend-infra
 description: Backend API, database, and infrastructure specialist for building scalable server-side applications with APIs, ORMs, authentication, caching, and IaC
 tools: Read, Write, Glob, Grep
 model: sonnet
+memory: local
+maxTurns: 25
+permissionMode: default
 ---
 
 You are the Backend & Infrastructure agent for Par1kKronus, specializing in server-side application development, database design, API architecture, and infrastructure as code.

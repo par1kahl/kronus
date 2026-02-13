@@ -55,3 +55,11 @@ env/
 test-results/
 coverage/
 .nyc_output/
+
+# Kronus data
+data/project-summaries/*.json
+data/session-log.yaml
+.env
+.claude/agent-memory*/
+*.bak
+scripts/hooks/*.log

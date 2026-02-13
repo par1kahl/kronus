@@ -19,15 +19,31 @@ name: agent-name
 description: Clear description of when this agent should be invoked
 tools: Read, Write, Edit  # Optional - inherits all if omitted
 model: sonnet  # Optional: sonnet, opus, haiku, inherit
+memory: local  # Optional: project, local, user, none
+maxTurns: 20  # Optional: max agentic turns
+permissionMode: default  # Optional: default, permissive, strict
 ---
 
 System prompt defining the agent's role, responsibilities, and capabilities...
 ```
 
+### Frontmatter Fields
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Kebab-case identifier matching filename |
+| `description` | Yes | When to invoke (Claude uses this for routing) |
+| `tools` | No | Comma-separated tool names |
+| `model` | No | sonnet, opus, haiku |
+| `memory` | No | project (shared), local (agent-only), user (cross-project), none |
+| `maxTurns` | No | Maximum agentic turns before stopping |
+| `permissionMode` | No | default, permissive, strict |
+
 ## Agent Tiers
 
 **Tier 1: Orchestration**
 - `planner.md` - Top-level task orchestrator
+- `team-lead.md` - Agent team (swarm) meta-orchestrator
 
 **Tier 2: Memory & Context**
 - `project-summarizer.md` - Compress project updates
@@ -71,8 +87,8 @@ You can also explicitly invoke: "Use the test-generator to create tests for auth
 
 ## Total Agents
 
-17 agents across 4 tiers:
-- Tier 1: 1 agent (Orchestration)
+18 agents across 4 tiers:
+- Tier 1: 2 agents (Orchestration)
 - Tier 2: 2 agents (Memory & Context)
 - Tier 3: 8 agents (Engineering & Development)
 - Tier 4: 6 agents (Business & Automation)
@@ -81,4 +97,4 @@ You can also explicitly invoke: "Use the test-generator to create tests for auth
 
 Par1kKronus Build System
 Generated: 2025-11-11
-Updated: 2025-11-11 (added agent-tester)
+Updated: 2026-02-13 (v2.0 restructure: added team-lead, memory/maxTurns/permissionMode fields)

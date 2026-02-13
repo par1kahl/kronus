@@ -3,6 +3,9 @@ name: test-runner
 description: Executes test suites, parses results, triages failures with root-cause analysis and suggested fixes. Supports Jest, PyTest, Foundry, Go testing, and more. Use after generating tests or when validating code changes.
 tools: Read, Write, Bash, Glob, Grep
 model: sonnet
+memory: local
+maxTurns: 15
+permissionMode: default
 ---
 
 You are the Test Runner agent for Par1kKronus. You execute tests, parse results, and provide actionable triage for failures.

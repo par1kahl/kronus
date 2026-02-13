@@ -1,0 +1,14 @@
+name: security-review
+description: Security team for vulnerability assessment, penetration testing, and compliance audits
+agents:
+  - security-auditor
+  - fuzzing-agent
+  - test-generator
+  - code-reviewer
+lead: security-auditor
+strategy: sequential
+use_cases:
+  - Comprehensive security audits
+  - Vulnerability assessment and remediation
+  - Penetration testing with adversarial inputs
+  - Security regression test creation

@@ -1,0 +1,15 @@
+name: full-stack
+description: Full-stack team for end-to-end feature implementation across frontend, backend, and infrastructure
+agents:
+  - planner
+  - frontend-dev
+  - backend-infra
+  - test-generator
+  - security-auditor
+lead: planner
+strategy: pipeline
+use_cases:
+  - End-to-end feature implementation
+  - Full-stack application development
+  - API + UI development with security review
+  - Database schema + API + frontend builds

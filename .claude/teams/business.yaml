@@ -1,0 +1,14 @@
+name: business
+description: Business team for client proposals, marketing content, and professional profile optimization
+agents:
+  - proposal-writer
+  - profile-optimizer
+  - seo-writer
+  - memory-retriever
+lead: proposal-writer
+strategy: sequential
+use_cases:
+  - Client proposal creation
+  - Marketing content and blog posts
+  - Professional profile optimization
+  - Business development workflows

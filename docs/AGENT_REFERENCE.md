@@ -1,30 +1,31 @@
 # Agent Reference Guide
 
-Complete reference for all 16 Par1kKronus agents.
+Complete reference for all 18 Par1kKronus agents.
 
 ---
 
 ## Quick Reference Table
 
-| Agent | Tier | Purpose | Bash? | Examples |
-|-------|------|---------|-------|----------|
-| [planner](#planner) | 1 | Task orchestration | No | 5 |
-| [project-summarizer](#project-summarizer) | 2 | Compress updates | Yes | 4 |
-| [memory-retriever](#memory-retriever) | 2 | Query history | No | 5 |
-| [ai-engineer](#ai-engineer) | 3 | RAG & AI systems | No | 5 |
-| [test-generator](#test-generator) | 3 | Generate tests | No | 4 |
-| [test-runner](#test-runner) | 3 | Execute tests | **Yes** | 5 |
-| [code-reviewer](#code-reviewer) | 3 | PR analysis | **Yes** | 3 |
-| [frontend-dev](#frontend-dev) | 3 | React/Next.js | No | 5 |
-| [backend-infra](#backend-infra) | 3 | APIs/DBs/IaC | No | 5 |
-| [security-auditor](#security-auditor) | 3 | Security scans | **Yes** | 5 |
-| [fuzzing-agent](#fuzzing-agent) | 3 | Fuzz testing | No | 5 |
-| [proposal-writer](#proposal-writer) | 4 | Proposals/SOWs | No | 3 |
-| [profile-optimizer](#profile-optimizer) | 4 | Profile optimization | No | 3 |
-| [seo-writer](#seo-writer) | 4 | SEO content | No | 3 |
-| [meeting-notes](#meeting-notes) | 4 | Meeting summaries | No | 2 |
-| [ci-commenter](#ci-commenter) | 4 | CI/CD comments | No | 2 |
-| [agent-tester](#agent-tester) | 4 | Agent testing & validation | No | 5 |
+| Agent | Tier | Purpose | Bash? | Memory | MaxTurns | Examples |
+|-------|------|---------|-------|--------|----------|----------|
+| [planner](#planner) | 1 | Task orchestration | No | project | 50 | 5 |
+| [team-lead](#team-lead) | 1 | Team (swarm) orchestrator | No | project | 50 | 3 |
+| [project-summarizer](#project-summarizer) | 2 | Compress updates | Yes | project | 15 | 4 |
+| [memory-retriever](#memory-retriever) | 2 | Query history | No | project | 10 | 5 |
+| [ai-engineer](#ai-engineer) | 3 | RAG & AI systems | No | project | 30 | 5 |
+| [test-generator](#test-generator) | 3 | Generate tests | No | local | 20 | 4 |
+| [test-runner](#test-runner) | 3 | Execute tests | **Yes** | local | 15 | 5 |
+| [code-reviewer](#code-reviewer) | 3 | PR analysis | **Yes** | local | 20 | 3 |
+| [frontend-dev](#frontend-dev) | 3 | React/Next.js | No | local | 25 | 5 |
+| [backend-infra](#backend-infra) | 3 | APIs/DBs/IaC | No | local | 25 | 5 |
+| [security-auditor](#security-auditor) | 3 | Security scans | **Yes** | local | 20 | 5 |
+| [fuzzing-agent](#fuzzing-agent) | 3 | Fuzz testing | No | local | 15 | 5 |
+| [proposal-writer](#proposal-writer) | 4 | Proposals/SOWs | No | user | 15 | 3 |
+| [profile-optimizer](#profile-optimizer) | 4 | Profile optimization | No | user | 10 | 3 |
+| [seo-writer](#seo-writer) | 4 | SEO content | No | local | 15 | 3 |
+| [meeting-notes](#meeting-notes) | 4 | Meeting summaries | No | project | 10 | 2 |
+| [ci-commenter](#ci-commenter) | 4 | CI/CD comments | No | local | 10 | 2 |
+| [agent-tester](#agent-tester) | 4 | Agent testing & validation | No | local | 30 | 5 |
 
 ---
 
@@ -48,6 +49,27 @@ Complete reference for all 16 Par1kKronus agents.
 **Output**: Task breakdown with agent assignments, dependencies, and timeline.
 
 **File**: `.claude/agents/planner.md` (15.3 KB, 417 lines)
+
+---
+
+### team-lead
+
+**Purpose**: Meta-orchestrator for agent team (swarm) mode. Coordinates multiple agents working simultaneously on complex tasks.
+
+**When to Use**:
+- Tasks requiring multiple agents working together
+- Complex projects needing coordinated execution
+- When you want agents to share context in a pipeline
+
+**Example Invocations**:
+```
+"Invoke team-lead to coordinate the engineering team for building a payment system"
+"Invoke team-lead to run the security-review team on this codebase"
+```
+
+**Output**: Team coordination report with task assignments, execution strategy, and merged outputs.
+
+**File**: `.claude/agents/team-lead.md`
 
 ---
 

@@ -84,6 +84,15 @@ System prompt defining agent's role and capabilities...
 | `description` | ✅ Yes | string | When to invoke this agent (Claude uses this!) |
 | `tools` | ❌ No | string | Comma-separated tool names |
 | `model` | ❌ No | string | sonnet (default), opus, haiku |
+| `memory` | ❌ No | string | project, local, user, none |
+| `maxTurns` | ❌ No | integer | Max agentic turns before stopping |
+| `permissionMode` | ❌ No | string | default, permissive, strict |
+
+#### Memory Modes
+- **project** — Shared memory across agents in this project
+- **local** — Agent-specific memory, not shared with other agents
+- **user** — Persistent across projects for user-specific context
+- **none** — No memory persistence (default if not specified)
 
 ### Available Tools
 
@@ -371,6 +380,43 @@ Before submitting, verify:
 - Use present tense: "Add agent" not "Added agent"
 - Be specific: "Add RAG optimization agent" not "Add new agent"
 - Reference issues: "Fix #123: Update test-generator examples"
+
+---
+
+## Creating Slash Commands
+
+Slash commands live in `.claude/commands/` as markdown files.
+
+1. Create a file: `.claude/commands/my-command.md`
+2. The filename becomes the command: `/my-command`
+3. Use `$ARGUMENTS` for user input
+4. Use `!command` for bash injection
+
+Example:
+```markdown
+Analyze the codebase for $ARGUMENTS.
+
+Recent changes:
+\`\`\`
+!git log --oneline -5
+\`\`\`
+
+Instructions:
+1. Invoke the **code-reviewer** agent
+2. Focus on: $ARGUMENTS
+```
+
+## Writing Hooks
+
+Hook scripts live in `scripts/hooks/` and are referenced in `.claude/settings.json`.
+
+1. Create a script: `scripts/hooks/my-hook.sh`
+2. Make it executable: `chmod +x scripts/hooks/my-hook.sh`
+3. Read tool input from stdin
+4. Exit 0 to allow, exit 2 to block
+5. Register in `.claude/settings.json` under `hooks.PreToolUse` or `hooks.PostToolUse`
+
+See [HOOKS.md](./docs/HOOKS.md) for details.
 
 ---
 
