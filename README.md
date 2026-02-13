@@ -1,6 +1,6 @@
 # Par1kKronus
 
-**A comprehensive multi-agent system for AI engineering, full-stack development, security auditing, and business automation — powered by Claude Code.**
+**18 production-ready Claude Code subagents for AI engineering, full-stack development, security auditing, and business automation — with slash commands, agent teams (swarm mode), global install, and CLI automation.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Claude Code](https://img.shields.io/badge/Claude-Code-blue)](https://claude.ai/claude-code)
@@ -10,132 +10,276 @@
 
 ---
 
-Par1kKronus is **18 specialized AI agents** that plug into [Claude Code](https://claude.ai/claude-code). Instead of doing everything yourself, you dispatch work to agents that are experts in their domain — RAG architecture, security auditing, test generation, client proposals, and more. The system includes slash commands, agent teams, global install scripts, and CLI automation so agents can be invoked individually, in teams, across projects, or on a schedule.
+## How Claude Code Subagents Work
+
+Claude Code has a built-in subagent system. When you place markdown files with YAML frontmatter in `.claude/agents/`, Claude Code automatically discovers them and can invoke them as specialized workers. Each subagent runs in its own context window with its own system prompt, tools, and model — isolated from the main conversation.
+
+**What makes subagents different from just prompting Claude:**
+- Each agent has a **dedicated system prompt** (500-2000 lines) defining its expertise, constraints, output format, and examples
+- Agents have **scoped tool permissions** — most only get Read/Write/Glob/Grep; only 3 get Bash access, with explicit security policies
+- Agents run in **isolated context** — they don't see the full conversation, just the task they're given
+- Agents can **invoke other agents** via the Task tool, enabling multi-agent workflows
+- Agents have **memory modes** (project, local, user) that persist context across invocations
+- Agents return **structured JSON** that other agents or scripts can consume
+
+**The subagent file format:**
+```yaml
+---
+name: agent-name                    # kebab-case identifier
+description: When to invoke this    # Claude uses this to decide routing
+tools: Read, Write, Glob, Grep     # what the agent can do
+model: sonnet                       # sonnet, opus, or haiku
+memory: local                       # project, local, user, or none
+maxTurns: 20                        # max agentic turns before stopping
+permissionMode: default             # default, permissive, or strict
+---
+
+System prompt goes here...
+```
+
+Claude Code reads the `description` field to decide when to invoke an agent. The more specific your description, the better Claude routes tasks. The system prompt below the frontmatter defines everything the agent knows and does.
+
+### Using Subagents Effectively
+
+**Direct invocation** — tell Claude Code exactly which agent to use:
+```
+"Invoke ai-engineer to design a RAG system for customer support"
+"Invoke security-auditor to scan this codebase for vulnerabilities"
+"Invoke test-generator to create tests for src/api/users.ts"
+```
+
+**Let the planner orchestrate** — for complex tasks, the planner decomposes and dispatches:
+```
+"Invoke planner to build a payment processing feature with Stripe"
+```
+The planner breaks this into subtasks and assigns them to backend-infra, frontend-dev, test-generator, security-auditor, and code-reviewer — in dependency order.
+
+**Chain agents manually** — pipe one agent's output into the next:
+```
+1. "Invoke test-generator to create tests for the auth module"
+2. "Invoke test-runner to execute the tests that were just generated"
+3. "Invoke code-reviewer to review the test results and suggest improvements"
+```
+
+**Tips for effective invocation:**
+- Be specific about what you want: "Invoke ai-engineer to design a RAG system for 10K documents with < 2s latency and $500/month budget" beats "Invoke ai-engineer to help with AI"
+- Reference files directly: "Invoke test-generator to create tests for `src/api/users/route.ts`"
+- Include constraints: "Invoke proposal-writer to create a proposal, budget $45K, timeline 10 weeks"
+- The agent's `description` field determines routing — you can also just describe the task and Claude will pick the right agent
 
 ---
 
-## How to Use It
+## Agent Teams & Swarm Mode
 
-### Prerequisites
+Claude Code supports an experimental "agent teams" feature where multiple agents collaborate on a task simultaneously, sharing context through a task list and mailbox. Par1kKronus ships with a **team-lead** agent and 4 pre-configured teams.
 
-- [Claude Code](https://claude.ai/claude-code) installed and running
-- Git
+### Setup
 
-### Install
+**Step 1: Enable agent teams**
+
+This is already configured in `.claude/settings.json`:
+```json
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}
+```
+
+If you installed globally, the install script also adds this to your shell RC:
+```bash
+export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+```
+
+**Step 2: Use teams**
+
+There are three ways to use agent teams:
+
+#### Option A: Use the team-lead agent in Claude Code
+
+The team-lead is a meta-orchestrator that knows all 18 agents and can assemble any team:
+
+```
+"Invoke team-lead to coordinate the engineering team for building a user authentication system"
+"Invoke team-lead to run the security-review team on this codebase"
+"Invoke team-lead to assemble a custom team of backend-infra and test-generator to build and test an API"
+```
+
+The team-lead will:
+1. Select the right agents for the task
+2. Create a shared task list with dependencies
+3. Choose an execution strategy (sequential, parallel, or pipeline)
+4. Assign tasks to each agent with clear acceptance criteria
+5. Merge outputs into a unified report
+
+#### Option B: Use the kronus-team.sh script
+
+Run teams from the command line:
+
+```bash
+# Use a pre-configured team
+./scripts/kronus-team.sh --team engineering --task "Build user auth" --dir ~/myapp
+
+# Choose execution strategy
+./scripts/kronus-team.sh --team security-review --task "Audit codebase" --strategy pipeline --dir .
+
+# Create an ad-hoc team
+./scripts/kronus-team.sh --agents security-auditor,test-runner,code-reviewer --task "Quick security check"
+
+# List available teams
+./scripts/kronus-team.sh --list-teams
+```
+
+#### Option C: Use slash commands that chain agents
+
+Several slash commands already orchestrate multi-agent workflows:
+```
+/audit         → security-auditor + fuzzing-agent
+/test          → test-generator + test-runner
+/review        → code-reviewer + security-auditor (if auth code changed)
+/briefing      → memory-retriever + planner
+/propose       → memory-retriever + proposal-writer
+```
+
+### Pre-Configured Teams
+
+| Team | Agents | Best For |
+|------|--------|----------|
+| **engineering** | planner, ai-engineer, code-reviewer, test-generator, test-runner | Feature development, architecture decisions, code quality |
+| **security-review** | security-auditor, fuzzing-agent, test-generator, code-reviewer | Vulnerability assessment, security audits, penetration testing |
+| **full-stack** | planner, frontend-dev, backend-infra, test-generator, security-auditor | End-to-end feature builds (API + UI + tests + security) |
+| **business** | proposal-writer, profile-optimizer, seo-writer, memory-retriever | Client proposals, marketing content, profile optimization |
+
+### Execution Strategies
+
+| Strategy | How it works | When to use |
+|----------|-------------|-------------|
+| **sequential** | Agent 1 finishes → Agent 2 starts → Agent 3 starts | When each agent needs the previous agent's output |
+| **parallel** | All agents run simultaneously | When tasks are independent |
+| **pipeline** | Shared context file flows through agents in order | When agents build on each other's work incrementally |
+
+### Custom Teams
+
+Create your own team by adding a YAML file to `.claude/teams/`:
+
+```yaml
+name: my-team
+description: What this team does
+agents:
+  - agent-name-1
+  - agent-name-2
+  - agent-name-3
+lead: agent-name-1
+strategy: sequential
+use_cases:
+  - "When to use this team"
+```
+
+---
+
+## Install
+
+### Local (Just Clone and Use)
 
 ```bash
 git clone https://github.com/par1kahl/claude-kronus.git
 cd claude-kronus
 ```
 
-That's it. Claude Code auto-discovers agents, commands, and rules from the `.claude/` directory. Open Claude Code in this folder and you're ready.
+Open Claude Code in this directory. Agents, commands, and rules are auto-discovered from `.claude/`.
 
-### Invoke Agents Directly
+### Global (Agents Available Everywhere)
 
-Just tell Claude Code which agent to use:
-
-```
-"Invoke ai-engineer to design a RAG system for customer support"
-"Invoke security-auditor to scan this codebase for vulnerabilities"
-"Invoke test-generator to create tests for src/api/users.ts"
-"Invoke planner to plan a payment processing feature with Stripe"
-"Invoke proposal-writer to create a proposal for an AI chatbot, $45K budget, 10 weeks"
+```bash
+./scripts/install.sh
 ```
 
-Each agent returns structured JSON with its findings, artifacts, and recommended next steps.
+This copies all 18 agents, 8 commands, and 4 rules to `~/.claude/` and enables agent teams in your shell. Restart your terminal, then agents work in any directory.
 
-### Use Slash Commands
+```bash
+./scripts/install.sh --dry-run     # preview without changes
+./scripts/install.sh --uninstall   # remove global install
+```
 
-Type these directly in Claude Code for common workflows:
+### Deploy to Another Project
+
+```bash
+./scripts/deploy-to-project.sh ~/projects/myapp
+```
+
+Copies agents, commands, rules, and CLAUDE.md into the target project's `.claude/` directory.
+
+---
+
+## Slash Commands
+
+Type these in Claude Code:
+
+| Command | What it does |
+|---------|-------------|
+| `/plan` | Breaks down a task into agent-assigned steps with dependencies |
+| `/review` | Runs code-reviewer on `git diff`; escalates to security-auditor if auth code changed |
+| `/test` | test-generator creates tests → test-runner executes and triages failures |
+| `/audit` | security-auditor + fuzzing-agent pipeline with dependency scanning |
+| `/briefing` | Daily briefing via memory-retriever + planner |
+| `/propose` | memory-retriever gathers context → proposal-writer drafts proposal |
+| `/summarize` | project-summarizer compresses recent git activity |
+| `/deploy-agents` | Copies agents to target directory via shell script |
 
 ```
 /plan Build a user notification system with email and push
 /review
 /test src/api/users.ts
 /audit
-/briefing
 /propose AI chatbot project, $50K, 12 weeks
-/summarize
-/deploy-agents ~/projects/myapp
 ```
 
-| Command | What it does |
-|---------|-------------|
-| `/plan` | Breaks down a task into agent-assigned steps with dependencies |
-| `/review` | Runs code-reviewer on `git diff`; escalates to security-auditor if auth code changed |
-| `/test` | test-generator creates tests, then test-runner executes and triages failures |
-| `/audit` | security-auditor + fuzzing-agent pipeline with dependency scanning |
-| `/briefing` | Daily briefing via memory-retriever + planner with priorities and blockers |
-| `/propose` | memory-retriever gathers context, then proposal-writer drafts a full proposal |
-| `/summarize` | project-summarizer compresses recent git activity into a summary |
-| `/deploy-agents` | Copies agents, commands, and rules to a target project directory |
+---
 
-### Global Install (Use Agents Everywhere)
+## CLI Automation
 
-To make agents available in **any directory** on your Mac:
-
-```bash
-./scripts/install.sh
-```
-
-This copies all 18 agents, 8 slash commands, and 4 rule files to `~/.claude/` and sets `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in your shell. Restart your terminal, then `cd` into any project and invoke agents there.
-
-Preview first: `./scripts/install.sh --dry-run`
-Uninstall: `./scripts/install.sh --uninstall`
-
-### Deploy Agents to Another Project
-
-```bash
-./scripts/deploy-to-project.sh ~/projects/myapp
-```
-
-This creates `.claude/agents/`, `.claude/commands/`, and `.claude/rules/` inside the target project.
-
-### CLI Automation
-
-**Run an agent across multiple projects:**
+### Run an agent across multiple projects
 ```bash
 ./scripts/kronus-run.sh \
   --task "Security audit" \
   --agent security-auditor \
   --dirs ~/projects/app1 ~/projects/app2 \
-  --parallel
+  --parallel --jobs 4
 ```
 
-**Launch a pre-configured agent team:**
-```bash
-./scripts/kronus-team.sh --team engineering --task "Build user auth" --dir ~/myapp
-./scripts/kronus-team.sh --team security-review --task "Audit codebase" --dir .
-./scripts/kronus-team.sh --list-teams
-```
-
-**Execute tasks from a manifest with dependency resolution:**
+### Batch tasks from a manifest
 ```bash
 ./scripts/kronus-batch.sh --manifest examples/manifests/tasks.yaml --parallel
 ```
 
-**Check system status:**
+The manifest defines tasks with agents, directories, and dependency chains. The script resolves dependencies via topological sort and checkpoints progress for resume.
+
+### System status
 ```bash
-./scripts/kronus-status.sh
-./scripts/kronus-status.sh --stats
-./scripts/kronus-status.sh --watch 5   # live dashboard
+./scripts/kronus-status.sh           # current status
+./scripts/kronus-status.sh --stats   # agent roster and usage stats
+./scripts/kronus-status.sh --watch 5 # live dashboard, refresh every 5s
 ```
 
-**Schedule recurring agent jobs:**
+### Scheduled cron jobs
 ```bash
 ./scripts/kronus-cron.sh --install --manifest examples/manifests/cron.yaml
 ./scripts/kronus-cron.sh --list
+./scripts/kronus-cron.sh --uninstall
 ```
+
+Example cron manifest runs daily summaries, weekly security scans, nightly tests, and Friday briefings.
 
 ### MCP Integration
 
-Edit `.mcp.json` to connect external tools (GitHub, Sentry, Postgres, Playwright). Set your token:
+Edit `.mcp.json` to connect external tools. Example configs in `examples/mcp-configs/`:
 
 ```bash
-export GITHUB_TOKEN="your-token-here"
+export GITHUB_TOKEN="your-token"
+# Now agents can access GitHub PRs, issues, etc. via MCP
 ```
 
-See `examples/mcp-configs/` for ready-to-use server configurations.
+Available configs: GitHub, Sentry, PostgreSQL, Playwright.
 
 ---
 
@@ -143,61 +287,43 @@ See `examples/mcp-configs/` for ready-to-use server configurations.
 
 ### Tier 1: Orchestration
 
-| Agent | Purpose | Tools |
-|-------|---------|-------|
-| **planner** | Breaks down high-level tasks and dispatches to specialized agents | Read, Write, Task, Glob, Grep |
-| **team-lead** | Meta-orchestrator for agent team (swarm) mode | Read, Write, Task, Glob, Grep |
+| Agent | Purpose |
+|-------|---------|
+| **planner** | Breaks down tasks, assigns to agents, manages dependencies |
+| **team-lead** | Coordinates agent teams in swarm mode |
 
 ### Tier 2: Memory & Context
 
-| Agent | Purpose | Tools |
-|-------|---------|-------|
-| **project-summarizer** | Compresses commits, PRs, and meetings into 2-4 sentence summaries | Read, Write, Bash, Glob, Grep |
-| **memory-retriever** | Queries past project context with 5 search modes | Read, Glob, Grep |
+| Agent | Purpose |
+|-------|---------|
+| **project-summarizer** | Compresses commits, PRs, meetings into summaries |
+| **memory-retriever** | Queries past project context (5 search modes) |
 
-### Tier 3: Engineering & Development
+### Tier 3: Engineering
 
-| Agent | Purpose | Tools |
-|-------|---------|-------|
-| **ai-engineer** | RAG architecture, prompt engineering, model selection, cost optimization | Read, Write, Glob, Grep |
-| **test-generator** | Auto-generates unit/integration tests (Jest, PyTest, Foundry, Go) | Read, Write, Glob, Grep |
-| **test-runner** | Executes tests, triages failures with root-cause analysis | Read, Write, **Bash**, Glob, Grep |
-| **code-reviewer** | Analyzes PRs for quality, security, performance issues | Read, Write, Glob, Grep, **Bash** |
-| **frontend-dev** | React/Next.js/Tailwind development | Read, Write, Glob, Grep |
-| **backend-infra** | APIs, databases, Docker, Terraform, auth | Read, Write, Glob, Grep |
-| **security-auditor** | SAST, dependency scanning, secret detection, OWASP Top 10 | Read, Write, **Bash**, Glob, Grep |
-| **fuzzing-agent** | Fuzz testing and adversarial input generation | Read, Write, Glob, Grep |
+| Agent | Purpose |
+|-------|---------|
+| **ai-engineer** | RAG architecture, prompt engineering, model selection |
+| **test-generator** | Auto-generates tests (Jest, PyTest, Foundry, Go) |
+| **test-runner** | Executes tests, triages failures (Bash enabled) |
+| **code-reviewer** | PR analysis for quality/security/performance (Bash enabled) |
+| **frontend-dev** | React/Next.js/Tailwind development |
+| **backend-infra** | APIs, databases, Docker, Terraform, auth |
+| **security-auditor** | SAST, dependency scanning, OWASP Top 10 (Bash enabled) |
+| **fuzzing-agent** | Fuzz testing and adversarial input generation |
 
 ### Tier 4: Business & Automation
 
-| Agent | Purpose | Tools |
-|-------|---------|-------|
-| **proposal-writer** | Technical proposals, SOWs, RFP responses with cost estimates | Read, Write, Glob, Grep |
-| **profile-optimizer** | LinkedIn/Upwork profile optimization | Read, Write, Glob, Grep |
-| **seo-writer** | SEO-optimized blog posts and content | Read, Write, Glob, Grep |
-| **meeting-notes** | Extracts action items and decisions from transcripts | Read, Write, Glob, Grep |
-| **ci-commenter** | Analyzes CI results, posts informative PR comments | Read, Write, Glob, Grep |
-| **agent-tester** | Tests agents for format compliance, security, and quality | Read, Glob, Grep, Task |
+| Agent | Purpose |
+|-------|---------|
+| **proposal-writer** | Technical proposals, SOWs, RFP responses |
+| **profile-optimizer** | LinkedIn/Upwork profile optimization |
+| **seo-writer** | SEO-optimized content and blog posts |
+| **meeting-notes** | Extracts action items from transcripts |
+| **ci-commenter** | CI/CD result analysis, PR comments |
+| **agent-tester** | Agent validation, format compliance, testing |
 
-Only 3 agents have Bash access (test-runner, code-reviewer, security-auditor), each with explicit security policies.
-
----
-
-## Agent Teams
-
-Pre-configured teams for coordinated multi-agent work:
-
-| Team | Agents | Use Case |
-|------|--------|----------|
-| **engineering** | planner, ai-engineer, code-reviewer, test-generator, test-runner | Feature development and code quality |
-| **security-review** | security-auditor, fuzzing-agent, test-generator, code-reviewer | Security audits and vulnerability assessment |
-| **full-stack** | planner, frontend-dev, backend-infra, test-generator, security-auditor | End-to-end feature implementation |
-| **business** | proposal-writer, profile-optimizer, seo-writer, memory-retriever | Client proposals and marketing |
-
-Teams support three execution strategies:
-- **sequential** — agents run one after another
-- **parallel** — all agents run simultaneously
-- **pipeline** — shared context flows through each agent
+Only 3/18 agents have Bash access, each with documented security policies restricting them to read-only operations (test commands, git log, npm audit).
 
 ---
 
@@ -205,62 +331,53 @@ Teams support three execution strategies:
 
 ### Full-Stack Feature Build
 ```
-1. Invoke planner to decompose "Add Stripe payment processing"
-2. Planner dispatches:
-   → backend-infra: Create Stripe API routes and webhook handler
-   → frontend-dev: Build payment form and checkout UI
-   → test-generator: Create integration tests for payment flow
-   → security-auditor: Audit PCI compliance and token handling
-   → code-reviewer: Review the complete implementation
+planner → backend-infra → frontend-dev → test-generator → test-runner → security-auditor → code-reviewer
 ```
 
 ### Security Audit Pipeline
 ```
-1. Invoke security-auditor: dependency scan, SAST, secret detection
-2. Invoke fuzzing-agent: adversarial inputs for API endpoints
-3. Invoke test-generator: regression tests for found vulnerabilities
-4. Invoke code-reviewer: verify remediation patches
+security-auditor → fuzzing-agent → test-generator (regression tests) → code-reviewer (verify fixes)
 ```
 
 ### Client Proposal
 ```
-1. Invoke memory-retriever: find relevant past proposals
-2. Invoke proposal-writer: draft proposal with pricing, timeline, ROI
-3. Send to client
+memory-retriever (past context) → proposal-writer (draft) → review and send
 ```
 
-See [docs/WORKFLOWS.md](./docs/WORKFLOWS.md) for 10+ complete workflow examples.
+### Daily Workflow
+```
+/briefing → work on priorities → /test → /review → /summarize
+```
+
+See [docs/WORKFLOWS.md](./docs/WORKFLOWS.md) for 10+ detailed workflow examples.
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                         USER TASK                            │
-└──────────────────────┬──────────────────────────────────────┘
-                       │
-                       ▼
-         ┌─────────────────────────┐
-         │   planner (Tier 1)      │  ← Orchestration
-         │   Breaks down tasks     │
-         └────────┬────────────────┘
-                  │
-        ┌─────────┼─────────┐
-        │         │         │
-        ▼         ▼         ▼
-   ┌────────┐ ┌──────┐ ┌─────────┐
-   │ Memory │ │ Eng  │ │ Business│
-   │ Tier 2 │ │ Tier3│ │ Tier 4  │
-   └────────┘ └──────┘ └─────────┘
-        │         │         │
-        │    ┌────┴────┐    │
-        ▼    ▼    ▼    ▼    ▼
-   [project  [ai   [test  [proposal
-    summary] engi] runner] writer]
+┌─────────────────────────────────────────────────────┐
+│                     USER TASK                        │
+└────────────────────┬────────────────────────────────┘
+                     │
+          ┌──────────┴──────────┐
+          │                     │
+          ▼                     ▼
+   ┌─────────────┐     ┌──────────────┐
+   │   planner   │     │  team-lead   │
+   │  (single)   │     │   (swarm)    │
+   └──────┬──────┘     └──────┬───────┘
+          │                    │
+    ┌─────┼─────┐      ┌──────┼──────┐
+    ▼     ▼     ▼      ▼      ▼      ▼
+ Memory  Eng  Biz   [team of agents working
+ Tier 2  T3   T4    together with shared
+                     task list & mailbox]
 ```
 
-All agents return structured JSON. The planner orchestrates multi-agent workflows. The team-lead coordinates swarm-mode teams. The memory-retriever provides historical context.
+- **Single-agent mode**: planner decomposes → dispatches to agents one at a time
+- **Swarm mode**: team-lead coordinates multiple agents working simultaneously
+- **All agents**: return structured JSON, can be chained, support memory persistence
 
 ---
 
@@ -298,70 +415,35 @@ claude-kronus/
 
 ## Documentation
 
-| Doc | What it covers |
-|-----|---------------|
-| [Agent Reference](./docs/AGENT_REFERENCE.md) | Detailed docs for all 18 agents |
-| [Workflows](./docs/WORKFLOWS.md) | 10+ multi-agent workflow examples |
+| Doc | Covers |
+|-----|--------|
+| [Agent Reference](./docs/AGENT_REFERENCE.md) | All 18 agents with invocation examples |
+| [Workflows](./docs/WORKFLOWS.md) | 10+ multi-agent workflow patterns |
 | [Installation](./docs/INSTALLATION.md) | Local, global, per-project install |
-| [Teams](./docs/TEAMS.md) | Agent team setup and strategies |
+| [Teams](./docs/TEAMS.md) | Agent team setup, strategies, custom teams |
 | [Slash Commands](./docs/SLASH_COMMANDS.md) | All 8 commands with usage |
-| [Hooks](./docs/HOOKS.md) | Safety hooks and custom hook writing |
-| [MCP Integration](./docs/MCP_INTEGRATION.md) | MCP server setup guide |
+| [Hooks](./docs/HOOKS.md) | Safety hooks, custom hook writing |
+| [MCP Integration](./docs/MCP_INTEGRATION.md) | MCP server setup |
 | [Contributing](./CONTRIBUTING.md) | Adding agents, commands, hooks |
-
----
-
-## Adding a New Agent
-
-1. Create `.claude/agents/your-agent.md` using the template:
-   ```yaml
-   ---
-   name: your-agent
-   description: When to invoke this agent
-   tools: Read, Write, Glob, Grep
-   model: sonnet
-   memory: local
-   maxTurns: 20
-   permissionMode: default
-   ---
-   ```
-2. Write the system prompt with 3-5 examples
-3. Define structured JSON output format
-4. Test in Claude Code
-
-See `templates/agent-template.md` for the full template and [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
-
----
-
-## Stats
-
-- **18 Agents** across 4 tiers
-- **8 Slash Commands** for quick workflows
-- **4 Agent Teams** with swarm mode
-- **10 Automation Scripts** for CLI and cron
-- **14,500+ Lines** of agent definitions
-- **65+ Examples** across all agents
 
 ---
 
 ## Security
 
-- **Principle of Least Privilege**: Agents only have tools they need
-- **Bash Access Limited**: Only 3/18 agents have Bash, with explicit security policies
-- **Pre-Bash Hook**: Blocks destructive commands before execution
-- **Post-Write Hook**: Lints files after every write/edit
-- **No Secrets in Agents**: All agent files are safe to share publicly
+- **Least Privilege**: Agents only get the tools they need
+- **Bash Restricted**: 3/18 agents have Bash — limited to read-only operations
+- **Pre-Bash Hook**: Blocks `rm -rf`, `sudo`, `git push --force`, `DROP TABLE`, etc.
+- **Post-Write Hook**: Lints files after every Write/Edit
+- **No Secrets**: Agent files contain no credentials and are safe to share
 
 ---
 
 ## License
 
-MIT License — See [LICENSE](./LICENSE) for details.
+MIT — See [LICENSE](./LICENSE).
 
 ---
 
-## Author
-
 **Parik Ahlawat** — [GitHub](https://github.com/par1kahl)
 
-Built with [Claude Code](https://claude.ai/claude-code) by Anthropic.
+Built with [Claude Code](https://claude.ai/claude-code).
