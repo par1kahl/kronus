@@ -5,30 +5,30 @@
 Par1kKronus uses a 4-tier agent hierarchy with 18 agents total:
 
 ### Tier 1: Orchestration
-- **planner** — Top-level task decomposition. Tools: Read, Write, Task, Glob, Grep. Memory: project, MaxTurns: 50.
-- **team-lead** — Meta-orchestrator for agent team (swarm) mode. Tools: Read, Write, Task, Glob, Grep. Memory: project, MaxTurns: 50.
+- **planner** — Top-level task decomposition. Tools: Read, Write, Task, Glob, Grep. Model: opus (Opus 4.6). Memory: project, MaxTurns: 100.
+- **team-lead** — Meta-orchestrator for agent team (swarm) mode. Tools: Read, Write, Task, Glob, Grep. Model: opus (Opus 4.6). Memory: project, MaxTurns: 100.
 
 ### Tier 2: Memory & Context
-- **project-summarizer** — Compresses commits, PRs, meetings into summaries. Tools: Read, Write, Glob, Grep, Bash. Memory: project, MaxTurns: 15.
-- **memory-retriever** — Queries past context with 5 search modes. Tools: Read, Glob, Grep. Memory: project, MaxTurns: 10.
+- **project-summarizer** — Compresses commits, PRs, meetings into summaries. Tools: Read, Write, Glob, Grep, Bash. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 30.
+- **memory-retriever** — Queries past context with 5 search modes. Tools: Read, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 25.
 
 ### Tier 3: Engineering & Development
-- **ai-engineer** — RAG, prompt engineering, model selection. Tools: Read, Write, Glob, Grep. Memory: project, MaxTurns: 30.
-- **test-generator** — Auto-generates tests (Jest, PyTest, Foundry, Go). Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 20.
-- **test-runner** — Executes tests and triages failures. Tools: Read, Write, Bash, Glob, Grep. Memory: local, MaxTurns: 15.
-- **code-reviewer** — PR analysis for quality/security/performance. Tools: Read, Write, Glob, Grep, Bash. Memory: local, MaxTurns: 20.
-- **frontend-dev** — React/Next.js/Tailwind specialist. Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 25.
-- **backend-infra** — APIs, databases, Docker, Terraform. Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 25.
-- **security-auditor** — SAST, dependency scanning, OWASP Top 10. Tools: Read, Write, Bash, Glob, Grep. Memory: local, MaxTurns: 20.
-- **fuzzing-agent** — Fuzz testing and edge case generation. Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 15.
+- **ai-engineer** — RAG, prompt engineering, model selection. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 60.
+- **test-generator** — Auto-generates tests (Jest, PyTest, Foundry, Go). Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
+- **test-runner** — Executes tests and triages failures. Tools: Read, Write, Bash, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
+- **code-reviewer** — PR analysis for quality/security/performance. Tools: Read, Write, Glob, Grep, Bash. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
+- **frontend-dev** — React/Next.js/Tailwind specialist. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
+- **backend-infra** — APIs, databases, Docker, Terraform. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
+- **security-auditor** — SAST, dependency scanning, OWASP Top 10. Tools: Read, Write, Bash, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
+- **fuzzing-agent** — Fuzz testing and edge case generation. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
 
 ### Tier 4: Business & Automation
-- **proposal-writer** — Technical proposals and SOWs. Tools: Read, Write, Glob, Grep. Memory: user, MaxTurns: 15.
-- **profile-optimizer** — LinkedIn/Upwork optimization. Tools: Read, Write, Glob, Grep. Memory: user, MaxTurns: 10.
-- **seo-writer** — SEO-optimized content. Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 15.
-- **meeting-notes** — Extract action items from transcripts. Tools: Read, Write, Glob, Grep. Memory: project, MaxTurns: 10.
-- **ci-commenter** — CI/CD analysis and PR comments. Tools: Read, Write, Glob, Grep. Memory: local, MaxTurns: 10.
-- **agent-tester** — Agent validation and testing. Tools: Read, Glob, Grep, Task. Memory: local, MaxTurns: 30.
+- **proposal-writer** — Technical proposals and SOWs. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: user, MaxTurns: 30.
+- **profile-optimizer** — LinkedIn/Upwork optimization. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: user, MaxTurns: 25.
+- **seo-writer** — SEO-optimized content. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
+- **meeting-notes** — Extract action items from transcripts. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 25.
+- **ci-commenter** — CI/CD analysis and PR comments. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 25.
+- **agent-tester** — Agent validation and testing. Tools: Read, Glob, Grep, Task. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 60.
 
 ## Frontmatter Field Reference
 

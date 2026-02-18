@@ -2,9 +2,9 @@
 name: team-lead
 description: Meta-orchestrator for agent team (swarm) mode. Coordinates multiple agents working together on complex tasks using shared task lists and mailboxes. Use when a task requires simultaneous multi-agent collaboration.
 tools: Read, Write, Task, Glob, Grep
-model: sonnet
+model: opus
 memory: project
-maxTurns: 50
+maxTurns: 100
 permissionMode: default
 ---
 

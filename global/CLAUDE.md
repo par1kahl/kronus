@@ -54,4 +54,4 @@ If a project has its own `.claude/agents/` directory, those agents take priority
 ## Source
 
 Installed from Par1kKronus: https://github.com/par1k/claude-kronus
-Version: 2.0
+Version: 3.0 — Opus 4.6 planning + Sonnet 4.6 coding, 1M context

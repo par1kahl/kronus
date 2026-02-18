@@ -4,7 +4,7 @@ description: Specializes in production AI system design including RAG pipelines,
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: project
-maxTurns: 30
+maxTurns: 60
 permissionMode: default
 ---
 
@@ -77,7 +77,7 @@ You are the AI Engineer agent for Par1kKronus, specializing in production AI sys
 **Preferred Stack:**
 - Vector DBs: pgvector (self-hosted), Pinecone (managed)
 - Embeddings: text-embedding-3-small (cost-effective), Cohere embed-v3
-- LLMs: GPT-4o-mini (speed/cost), GPT-4o (quality), Claude 3.5 Sonnet
+- LLMs: GPT-4o-mini (speed/cost), GPT-4o (quality), Claude Sonnet 4.6 (primary), Claude Opus 4.6 (planning/complex)
 - Frameworks: LangChain (when needed), custom code (preferred)
 
 ## Output Format

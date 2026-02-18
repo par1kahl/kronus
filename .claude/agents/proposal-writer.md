@@ -4,7 +4,7 @@ description: Technical proposal and SOW specialist that drafts project proposals
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: user
-maxTurns: 15
+maxTurns: 30
 permissionMode: default
 ---
 

@@ -4,7 +4,7 @@ description: Executes test suites, parses results, triages failures with root-ca
 tools: Read, Write, Bash, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 15
+maxTurns: 30
 permissionMode: default
 ---
 

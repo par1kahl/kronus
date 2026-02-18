@@ -4,7 +4,7 @@ description: Compresses commits, PRs, meeting notes, and project updates into co
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 memory: project
-maxTurns: 15
+maxTurns: 30
 permissionMode: default
 ---
 

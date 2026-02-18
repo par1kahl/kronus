@@ -4,7 +4,7 @@ description: Analyzes PRs and code diffs for quality, performance, security, and
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 memory: local
-maxTurns: 20
+maxTurns: 50
 permissionMode: default
 ---
 

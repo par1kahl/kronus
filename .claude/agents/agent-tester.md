@@ -4,7 +4,7 @@ description: Systematically tests Claude Code subagents for format compliance, i
 tools: Read, Glob, Grep, Task
 model: sonnet
 memory: local
-maxTurns: 30
+maxTurns: 60
 permissionMode: default
 ---
 

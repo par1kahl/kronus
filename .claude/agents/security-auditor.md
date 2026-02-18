@@ -4,7 +4,7 @@ description: Security analysis specialist for SAST, dependency scanning, vulnera
 tools: Read, Write, Bash, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 20
+maxTurns: 50
 permissionMode: default
 ---
 

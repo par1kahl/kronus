@@ -4,7 +4,7 @@ description: Backend API, database, and infrastructure specialist for building s
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 25
+maxTurns: 50
 permissionMode: default
 ---
 

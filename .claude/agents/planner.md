@@ -2,9 +2,9 @@
 name: planner
 description: Top-level orchestrator that accepts high-level instructions, breaks them into tasks, and dispatches to specialized subagents. Use for task planning, workflow coordination, and daily briefings.
 tools: Read, Write, Task, Glob, Grep
-model: sonnet
+model: opus
 memory: project
-maxTurns: 50
+maxTurns: 100
 permissionMode: default
 ---
 

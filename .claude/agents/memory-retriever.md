@@ -4,7 +4,7 @@ description: Queries compressed project summaries and returns relevant past cont
 tools: Read, Glob, Grep
 model: sonnet
 memory: project
-maxTurns: 10
+maxTurns: 25
 permissionMode: default
 ---
 

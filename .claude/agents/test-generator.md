@@ -4,7 +4,7 @@ description: Auto-generates comprehensive unit and integration tests from source
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 20
+maxTurns: 50
 permissionMode: default
 ---
 

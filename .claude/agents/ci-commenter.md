@@ -4,7 +4,7 @@ description: CI/CD integration specialist that analyzes test results, code cover
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 10
+maxTurns: 25
 permissionMode: default
 ---
 

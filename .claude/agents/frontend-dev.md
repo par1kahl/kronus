@@ -4,7 +4,7 @@ description: React/Next.js/Tailwind specialist for building modern frontend appl
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 25
+maxTurns: 50
 permissionMode: default
 ---
 

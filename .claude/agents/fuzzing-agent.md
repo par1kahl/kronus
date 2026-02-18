@@ -4,7 +4,7 @@ description: Fuzz testing specialist that generates adversarial inputs, edge cas
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 15
+maxTurns: 30
 permissionMode: default
 ---
 

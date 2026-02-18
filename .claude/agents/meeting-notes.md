@@ -4,7 +4,7 @@ description: Meeting transcription processor that extracts action items, decisio
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: project
-maxTurns: 10
+maxTurns: 25
 permissionMode: default
 ---
 

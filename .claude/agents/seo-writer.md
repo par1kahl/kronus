@@ -4,7 +4,7 @@ description: SEO-optimized content specialist that writes blog posts, landing pa
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: local
-maxTurns: 15
+maxTurns: 30
 permissionMode: default
 ---
 

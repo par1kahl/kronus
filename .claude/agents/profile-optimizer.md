@@ -4,7 +4,7 @@ description: LinkedIn and freelance profile optimization specialist that writes 
 tools: Read, Write, Glob, Grep
 model: sonnet
 memory: user
-maxTurns: 10
+maxTurns: 25
 permissionMode: default
 ---
 
