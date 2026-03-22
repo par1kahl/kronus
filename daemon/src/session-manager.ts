@@ -332,6 +332,13 @@ export class SessionManager {
   /** Auto-commit any changes Claude made for safety/reversibility */
   private async autoCommit(groupId: string, projectPath: string, userMessage: string): Promise<void> {
     try {
+      // Check if this is a git repo
+      const gitCheck = Bun.spawnSync(["git", "rev-parse", "--git-dir"], { cwd: projectPath })
+      if (gitCheck.exitCode !== 0) {
+        this.logger.debug(`Skipping auto-commit for ${projectPath}: not a git repo`)
+        return
+      }
+
       // Check if there are any changes
       const statusResult = Bun.spawnSync(["git", "status", "--porcelain"], { cwd: projectPath })
       const changes = statusResult.stdout.toString().trim()
