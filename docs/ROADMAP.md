@@ -106,10 +106,34 @@
 - Send design mockups → frontend-dev agent implements
 - Already partially works (Claude can read images)
 
+## v4.4 — Daemon Dashboard UI
+
+### Web Dashboard for Daemon Monitoring
+- Local web UI (localhost) showing real-time daemon state
+- Live view of active sessions: which groups, which projects, running/idle
+- Session logs: see what Claude is doing per project (tool calls, responses)
+- Token usage tracking per project/session (cost visibility)
+- projects.json editor — add/remove/configure projects from the UI
+- access.json editor — manage who can message the bot
+- Daemon controls: start/stop/restart, view logs
+- Tech: lightweight (Hono/Elysia + HTMX or simple React), served by the daemon process itself
+
+## v4.5 — Claude Code as a Service
+
+### Remote/Server Deployment
+- Run the daemon + Claude Code on a remote server (VPS/cloud)
+- No local Mac required — Telegram talks to a server running Claude
+- Persistent sessions that survive laptop sleep/shutdown
+- SSH key management for git operations on the server
+- Project syncing: git clone on server, push results back
+- Auth: Telegram access control is the auth layer
+- Cost: track API usage per project for client billing
+- Multi-user: multiple people can use the same server instance
+- Deploy via Docker or systemd service
+
 ## Future Ideas (Unscheduled)
 - Brave Search API integration (when free tier available)
 - GitHub token with fine-grained scopes for PR automation
 - Notion MCP for knowledge base management
 - Client-packaged ZIP plugins (ship skills to clients)
 - Cron-based scheduled briefings via Telegram
-- Multi-user support (add team members to Telegram groups)
