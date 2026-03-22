@@ -113,6 +113,63 @@ export function formatToolStatus(toolUse: ToolUseBlock): string {
   }
 }
 
+/** Convert GitHub-flavored markdown to Telegram HTML */
+export function markdownToTelegramHtml(text: string): string {
+  // Step 1: Extract code blocks to protect them from conversion
+  const codeBlocks: string[] = []
+  let result = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_match, lang, code) => {
+    const idx = codeBlocks.length
+    const langAttr = lang ? ` class="language-${lang}"` : ""
+    codeBlocks.push(`<pre><code${langAttr}>${code.trimEnd()}</code></pre>`)
+    return `\x00CODEBLOCK_${idx}\x00`
+  })
+
+  // Step 2: Extract inline code
+  const inlineCodes: string[] = []
+  result = result.replace(/`([^`\n]+)`/g, (_match, code) => {
+    const idx = inlineCodes.length
+    inlineCodes.push(`<code>${escapeHtml(code)}</code>`)
+    return `\x00INLINE_${idx}\x00`
+  })
+
+  // Step 3: Escape HTML in remaining text
+  result = escapeHtml(result)
+
+  // Step 4: Headings — # Text → bold text
+  result = result.replace(/^#{1,6}\s+(.+)$/gm, "<b>$1</b>")
+
+  // Step 5: Bold — **text**
+  result = result.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+
+  // Step 6: Italic — _text_ (word boundary aware to avoid file_name_like_this)
+  result = result.replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, "<i>$1</i>")
+
+  // Step 7: Strikethrough — ~~text~~
+  result = result.replace(/~~(.+?)~~/g, "<s>$1</s>")
+
+  // Step 8: Links — [text](url)
+  result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+
+  // Step 9: Horizontal rules
+  result = result.replace(/^---+$/gm, "—————")
+
+  // Step 10: Restore inline code
+  result = result.replace(/\x00INLINE_(\d+)\x00/g, (_match, idx) => inlineCodes[parseInt(idx)])
+
+  // Step 11: Restore code blocks
+  result = result.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_match, idx) => codeBlocks[parseInt(idx)])
+
+  return result
+}
+
+/** Escape HTML special characters */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+}
+
 /** Chunk long text for Telegram's 4096 char limit */
 export function chunkText(text: string, maxLen: number = 4096): string[] {
   if (text.length <= maxLen) return [text]

@@ -4,7 +4,7 @@ import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInbox
 import { SessionManager, type SessionCallbacks } from "./session-manager"
 import { CollaboratorManager } from "./collaborator"
 import { detectTerminalSessions, discoverDiskSessions, resolveShortId, loadSessionHistory, formatRelativeTime } from "./session-discovery"
-import { chunkText } from "./stream-parser"
+import { chunkText, markdownToTelegramHtml } from "./stream-parser"
 import { writeFileSync } from "fs"
 import { join, extname, basename } from "path"
 
@@ -48,6 +48,40 @@ export class TelegramRouter {
     this.bot.on("callback_query:data", async (ctx) => {
       const chatId = String(ctx.chat?.id ?? "")
       const data = ctx.callbackQuery.data
+
+      // v4.2: Menu button callbacks
+      if (data.startsWith("menu_")) {
+        const cmd = data.replace("menu_", "")
+        const noArgCommands: Record<string, string> = {
+          new: "Session reset. Next message starts a fresh conversation.",
+          stop: "Use /stop to stop the current session.",
+          sessions: "Use /sessions to see all active sessions.",
+          history: "Use /history to see past sessions.",
+          status: "Use /status to see session info.",
+          help: "Use /help for the full command list.",
+          setup: "Use /setup or /setup <path> to connect a project.",
+        }
+        const argCommands: Record<string, string> = {
+          mode: "Usage: /mode <plan|accept|default|dontask|bypass|auto>",
+          switch: "Usage: /switch <session_id>",
+          c: "Usage: /c <message to Claude>",
+          collab: "Usage: /collab <list|add|remove|on|off|auto>",
+          trust: "Usage: /trust <tool_name>",
+        }
+
+        if (argCommands[cmd]) {
+          await ctx.answerCallbackQuery({ text: argCommands[cmd], show_alert: true })
+        } else {
+          await ctx.answerCallbackQuery({ text: noArgCommands[cmd] ?? `Use /${cmd}` })
+          // Send the command as a clickable message
+          try {
+            await this.bot.api.sendMessage(parseInt(chatId), `/${cmd}`)
+          } catch {
+            // best effort
+          }
+        }
+        return
+      }
 
       // v4.2: Collaborator approval callbacks
       if (data.startsWith("collab_")) {
@@ -421,6 +455,28 @@ export class TelegramRouter {
       )
     })
 
+    // /menu — interactive command buttons
+    this.bot.command("menu", async (ctx) => {
+      const keyboard = new InlineKeyboard()
+        .text("📂 /setup — Connect project", "menu_setup")
+        .text("ℹ️ /status — Session info", "menu_status").row()
+        .text("🆕 /new — Fresh session", "menu_new")
+        .text("🛑 /stop — Stop session", "menu_stop").row()
+        .text("🔄 /sessions — List sessions", "menu_sessions")
+        .text("📜 /history — Past sessions", "menu_history").row()
+        .text("⚙️ /mode — Permission mode", "menu_mode")
+        .text("🔀 /switch — Switch session", "menu_switch").row()
+        .text("💬 /c — Message Claude", "menu_c")
+        .text("👥 /collab — Manage access", "menu_collab").row()
+        .text("🔐 /trust — Allow tool", "menu_trust")
+        .text("❓ /help — Full help", "menu_help").row()
+
+      await ctx.reply(
+        "<b>Kronus Menu</b>\nTap a command to run it or see usage:",
+        { parse_mode: "HTML", reply_markup: keyboard }
+      )
+    })
+
     // /help command
     this.bot.command("help", async (ctx) => {
       await ctx.reply(
@@ -554,6 +610,33 @@ export class TelegramRouter {
         "Send a message to start working.",
         { parse_mode: "Markdown" }
       )
+
+      // Pin an intro message so everyone knows how to use Kronus
+      try {
+        const introText =
+          `<b>📌 Kronus — Quick Start</b>\n\n` +
+          `This group is connected to <b>${projectName}</b>.\n\n` +
+          `<b>How to talk to Claude:</b>\n` +
+          `• In collaborator mode: use <code>/c your message</code>\n` +
+          `• Solo mode: just type your message directly\n\n` +
+          `<b>Session:</b>\n` +
+          `/new — Fresh session\n` +
+          `/stop — Stop current session\n` +
+          `/sessions — List sessions\n` +
+          `/status — Session info\n\n` +
+          `<b>Collaboration:</b>\n` +
+          `/c &lt;message&gt; — Talk to Claude\n` +
+          `/collab list — Who has access\n\n` +
+          `<b>More:</b>\n` +
+          `/menu — Interactive command buttons\n` +
+          `/help — Full command list\n\n` +
+          `<i>Send photos or files to include them in your request.</i>`
+
+        const introMsg = await this.bot.api.sendMessage(parseInt(chatId), introText, { parse_mode: "HTML" })
+        await this.bot.api.pinChatMessage(parseInt(chatId), introMsg.message_id, { disable_notification: true })
+      } catch (pinError) {
+        this.logger.debug(`Could not pin intro in ${chatId}: ${pinError}`)
+      }
     })
 
     // ─── v4.2: Session Intelligence ───────────────────────────────────
@@ -886,14 +969,15 @@ export class TelegramRouter {
     // Clean up any status message
     await this.deleteStatusMessage(groupId)
 
-    const chunks = chunkText(text)
+    const html = markdownToTelegramHtml(text)
+    const chunks = chunkText(html)
     for (const chunk of chunks) {
       try {
         await this.bot.api.sendMessage(chatId, chunk, {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
         })
       } catch {
-        // Retry without markdown if parsing fails
+        // Retry without formatting if parsing fails
         try {
           await this.bot.api.sendMessage(chatId, chunk)
         } catch (error) {
@@ -943,30 +1027,30 @@ export class TelegramRouter {
       })
 
       // Format question text
-      let questionText = `**Claude is asking:**\n${question.question}`
+      let questionText = `<b>Claude is asking:</b>\n${markdownToTelegramHtml(question.question)}`
       if (question.options.length > 0) {
         questionText += "\n"
         question.options.forEach((opt, idx) => {
           const letter = String.fromCharCode(65 + idx)
-          questionText += `\n**${letter}.** ${opt.label}`
-          if (opt.description) questionText += ` — ${opt.description}`
+          questionText += `\n<b>${letter}.</b> ${markdownToTelegramHtml(opt.label)}`
+          if (opt.description) questionText += ` — ${markdownToTelegramHtml(opt.description)}`
         })
-        questionText += "\n\n_Tap a button or type a custom answer._"
+        questionText += "\n\n<i>Tap a button or type a custom answer.</i>"
       } else {
-        questionText += "\n\n_Type your answer:_"
+        questionText += "\n\n<i>Type your answer:</i>"
       }
 
       try {
         const msg = await this.bot.api.sendMessage(chatId, questionText, {
-          parse_mode: "Markdown",
+          parse_mode: "HTML",
           reply_markup: question.options.length > 0 ? keyboard : undefined,
         })
 
         // Set up timeout (2 minutes)
         const timeout = setTimeout(() => {
           this.pendingQuestions.delete(groupId)
-          this.bot.api.editMessageText(chatId, msg.message_id, questionText + "\n\n⏰ _Timed out — Claude will decide automatically._", {
-            parse_mode: "Markdown",
+          this.bot.api.editMessageText(chatId, msg.message_id, questionText + "\n\n⏰ <i>Timed out — Claude will decide automatically.</i>", {
+            parse_mode: "HTML",
           }).catch(() => {})
           resolve("")
         }, 120_000)
