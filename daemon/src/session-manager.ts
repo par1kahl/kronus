@@ -160,6 +160,9 @@ export class SessionManager {
         }
       }
 
+      // Auto-commit changes for safety/reversibility
+      await this.autoCommit(groupId, session.projectPath, userMessage)
+
       this.callbacks.onSessionEnd(groupId, session.sessionId)
 
       // Process queued messages
@@ -324,6 +327,42 @@ export class SessionManager {
     }
     this.sessions.delete(groupId)
     return true
+  }
+
+  /** Auto-commit any changes Claude made for safety/reversibility */
+  private async autoCommit(groupId: string, projectPath: string, userMessage: string): Promise<void> {
+    try {
+      // Check if there are any changes
+      const statusResult = Bun.spawnSync(["git", "status", "--porcelain"], { cwd: projectPath })
+      const changes = statusResult.stdout.toString().trim()
+      if (!changes) return
+
+      // Stage all changes
+      Bun.spawnSync(["git", "add", "-A"], { cwd: projectPath })
+
+      // Create commit with context
+      const shortMsg = userMessage.length > 60 ? userMessage.slice(0, 57) + "..." : userMessage
+      const commitMsg = `[kronus-daemon] ${shortMsg}\n\nAuto-committed by Kronus daemon after Telegram session.\nGroup: ${groupId}`
+
+      const commitResult = Bun.spawnSync(
+        ["git", "commit", "-m", commitMsg, "--no-verify"],
+        { cwd: projectPath }
+      )
+
+      if (commitResult.exitCode === 0) {
+        this.logger.info(`Auto-committed changes in ${projectPath}`)
+
+        // Push to remote
+        const pushResult = Bun.spawnSync(["git", "push"], { cwd: projectPath })
+        if (pushResult.exitCode === 0) {
+          this.logger.info(`Auto-pushed changes in ${projectPath}`)
+        } else {
+          this.logger.warn(`Auto-push failed for ${projectPath}: ${pushResult.stderr.toString()}`)
+        }
+      }
+    } catch (error) {
+      this.logger.error(`Auto-commit failed for ${projectPath}: ${error}`)
+    }
   }
 
   /** Set a specific session ID (for /resume command) */
