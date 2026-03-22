@@ -5504,6 +5504,10 @@ function markdownToTelegramHtml(text) {
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+function stripHtml(html) {
+  return html.replace(/<br\s*\/?>/gi, `
+`).replace(/<\/?[^>]+(>|$)/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
+}
 function chunkText(text, maxLen = 4096) {
   if (text.length <= maxLen)
     return [text];
@@ -6897,7 +6901,7 @@ _No collaborators yet. Use /collab add <user\\_id> to add._`);
         });
       } catch {
         try {
-          await this.bot.api.sendMessage(chatId, chunk);
+          await this.bot.api.sendMessage(chatId, stripHtml(chunk));
         } catch (error) {
           this.logger.error(`Failed to send message to ${groupId}: ${error}`);
         }
@@ -6922,10 +6926,11 @@ _No collaborators yet. Use /collab add <user\\_id> to add._`);
       }
     } catch {
       try {
+        const plain = `\u23F3 ${stripHtml(status)}`;
         if (existingMsgId) {
-          await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`);
+          await this.bot.api.editMessageText(chatId, existingMsgId, plain);
         } else {
-          const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`);
+          const msg = await this.bot.api.sendMessage(chatId, plain);
           this.statusMessages.set(groupId, msg.message_id);
         }
       } catch {}

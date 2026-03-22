@@ -4,7 +4,7 @@ import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInbox
 import { SessionManager, type SessionCallbacks } from "./session-manager"
 import { CollaboratorManager } from "./collaborator"
 import { detectTerminalSessions, discoverDiskSessions, resolveShortId, loadSessionHistory, formatRelativeTime } from "./session-discovery"
-import { chunkText, markdownToTelegramHtml } from "./stream-parser"
+import { chunkText, markdownToTelegramHtml, stripHtml } from "./stream-parser"
 import { writeFileSync } from "fs"
 import { join, extname, basename } from "path"
 
@@ -977,9 +977,9 @@ export class TelegramRouter {
           parse_mode: "HTML",
         })
       } catch {
-        // Retry without formatting if parsing fails
+        // Retry without formatting if parsing fails — strip HTML tags
         try {
-          await this.bot.api.sendMessage(chatId, chunk)
+          await this.bot.api.sendMessage(chatId, stripHtml(chunk))
         } catch (error) {
           this.logger.error(`Failed to send message to ${groupId}: ${error}`)
         }
@@ -1006,12 +1006,13 @@ export class TelegramRouter {
         this.statusMessages.set(groupId, msg.message_id)
       }
     } catch {
-      // Status updates are best-effort — retry without HTML
+      // Status updates are best-effort — retry without HTML, strip tags
       try {
+        const plain = `⏳ ${stripHtml(status)}`
         if (existingMsgId) {
-          await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`)
+          await this.bot.api.editMessageText(chatId, existingMsgId, plain)
         } else {
-          const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`)
+          const msg = await this.bot.api.sendMessage(chatId, plain)
           this.statusMessages.set(groupId, msg.message_id)
         }
       } catch {

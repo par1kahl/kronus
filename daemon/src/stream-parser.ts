@@ -193,6 +193,17 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
 }
 
+/** Strip HTML tags for plain-text fallback */
+export function stripHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/?[^>]+(>|$)/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+}
+
 /** Chunk long text for Telegram's 4096 char limit */
 export function chunkText(text: string, maxLen: number = 4096): string[] {
   if (text.length <= maxLen) return [text]
