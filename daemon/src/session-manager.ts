@@ -188,17 +188,18 @@ export class SessionManager {
       session.lastActivity = Date.now()
 
       if (isResult(event)) {
-        // Final result — send any remaining text and store session ID
+        // Final result — send text and store session ID
         session.sessionId = extractSessionId(event)
 
-        if (event.result && event.result !== accumulatedText) {
-          // Send the final result text
-          lastResultText = event.result
-          const textToSend = event.result
+        // Use result text if available, otherwise fall back to accumulated text
+        const textToSend = event.result || accumulatedText
+        if (textToSend) {
+          lastResultText = textToSend
           const chunks = chunkText(textToSend)
           for (const chunk of chunks) {
             await this.callbacks.onText(groupId, chunk)
           }
+          accumulatedText = "" // Clear so we don't double-send
         }
 
         if (event.usage) {
