@@ -2,7 +2,7 @@ import { spawn, type Subprocess } from "bun"
 import type { SessionState, QueuedMessage } from "./types"
 import { parseStream, extractText, extractQuestion, extractToolUse, isResult, isAssistantMessage, extractSessionId, formatToolStatus, chunkText } from "./stream-parser"
 import { getProjectForGroup, getDefaults, Logger } from "./config"
-import { appendSessionHistory } from "./session-discovery"
+import { appendSessionHistory, getAllLastSessions } from "./session-discovery"
 import { BLOCKED_PATTERNS as DANGEROUS_PATTERNS } from "./types"
 
 export interface SessionCallbacks {
@@ -25,6 +25,29 @@ export class SessionManager {
     this.callbacks = callbacks
     this.logger = logger
     this.sessionTimeoutMs = sessionTimeoutMs
+  }
+
+  /** Restore session IDs from history file (survives daemon restarts) */
+  restoreSessions(): void {
+    const lastSessions = getAllLastSessions()
+    let restored = 0
+    for (const [groupId, sessionId] of Object.entries(lastSessions)) {
+      const project = getProjectForGroup(groupId)
+      if (project) {
+        this.sessions.set(groupId, {
+          sessionId,
+          projectPath: project.path,
+          groupId,
+          lastActivity: Date.now(),
+          isRunning: false,
+          messageQueue: [],
+        })
+        restored++
+      }
+    }
+    if (restored > 0) {
+      this.logger.info(`Restored ${restored} session(s) from history`)
+    }
   }
 
   /** Start periodic cleanup of idle sessions */

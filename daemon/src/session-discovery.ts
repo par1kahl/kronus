@@ -147,6 +147,25 @@ export function appendSessionHistory(groupId: string, entry: SessionHistoryEntry
   saveHistoryFile(history)
 }
 
+/** Get the most recent session ID for a group from history */
+export function getLastSessionId(groupId: string): string | null {
+  const entries = loadSessionHistory(groupId)
+  if (entries.length === 0) return null
+  return entries[entries.length - 1].sessionId
+}
+
+/** Get all last session IDs across all groups (for daemon startup restore) */
+export function getAllLastSessions(): Record<string, string> {
+  const history = loadHistoryFile()
+  const result: Record<string, string> = {}
+  for (const [groupId, entries] of Object.entries(history.groups)) {
+    if (entries.length > 0) {
+      result[groupId] = entries[entries.length - 1].sessionId
+    }
+  }
+  return result
+}
+
 /** Format a timestamp as relative time (e.g., "2h ago", "3d ago") */
 export function formatRelativeTime(timestampMs: number): string {
   const diffMs = Date.now() - timestampMs

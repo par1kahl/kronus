@@ -1112,6 +1112,9 @@ export class TelegramRouter {
     const botInfo = await this.bot.api.getMe()
     this.logger.info(`Bot connected: @${botInfo.username} (${botInfo.id})`)
 
+    // Restore sessions from history (survives daemon restarts)
+    this.sessionManager.restoreSessions()
+
     // Start session cleanup
     this.sessionManager.startCleanup()
 
