@@ -1,6 +1,6 @@
 ---
 name: kronus
-description: Show Par1kKronus v4.0 quick reference — available skills, agents, teams, and usage examples. Auto-invoked when user says "kronus", "what can I do", "show commands", "help skills".
+description: Show Par1kKronus v4.1 quick reference — skills, agents, teams, Telegram commands, and daily usage. Auto-invoked when user says "kronus", "what can I do", "show commands", "help skills".
 model: haiku
 context: fork
 allowed-tools: Read
@@ -11,7 +11,35 @@ Print the following reference card right now. Do not summarize or modify — out
 
 ---
 
-# Par1kKronus v4.0 — Quick Reference
+# Par1kKronus v4.1 — Quick Reference
+
+## Telegram Commands (from any mapped group)
+
+### Session Control
+```
+/mode plan           → Switch to plan mode (Claude plans, doesn't change files)
+/mode accept         → Switch to acceptEdits (auto-approve file changes)
+/mode default        → Standard mode (ask before dangerous ops)
+/mode dontask        → Don't ask, just do
+/mode bypass         → Skip all permission checks
+/new                 → Start fresh session (discard conversation history)
+/stop                → Kill running session
+/resume <session_id> → Attach to an existing Claude session
+```
+
+### Info & Management
+```
+/sessions            → List all daemon + terminal sessions
+/status              → This group's project info, mode, and session
+/trust <tool>        → Add tool to allowed list (e.g., /trust WebSearch)
+/help                → Show Telegram commands
+```
+
+### Files
+```
+Send a photo         → Downloaded and passed to Claude for analysis
+Send a document      → Downloaded and passed to Claude
+```
 
 ## Daily Workflows
 
@@ -103,16 +131,15 @@ Use these by saying "Invoke [agent] to...":
 | full-stack | Design → parallel frontend+backend → test+security |
 | business | Context → parallel content generation → review |
 
-## MCP Servers (external integrations)
-
-Connected: GitHub, Playwright, Brave Search, Context7, Filesystem, Memory, Notion, Slack, Linear
-
 ## Tips
 
+- **From Telegram?** Just describe what you want — skills trigger automatically
+- **Switch modes:** `/mode plan` before big changes, `/mode accept` for trusted work
+- **Fresh start:** `/new` clears conversation context
+- **Upload files:** Send screenshots, logs, or code files directly in chat
 - **Simple task?** Use a `/skill` — fast, cheap (haiku/sonnet)
 - **Complex task?** "Invoke [agent]" — multi-turn, thorough (sonnet)
 - **Multiple tasks?** "Launch [team]" — parallel execution
-- **Need docs?** Context7 MCP has up-to-date library docs
 - **Cost conscious?** Skills use haiku where possible, agents use sonnet, only planner uses opus
 
 ---
