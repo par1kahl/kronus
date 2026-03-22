@@ -94,19 +94,7 @@
 - Follow-up reminders via Telegram ("You qualified lead X 3 days ago — follow up?")
 - Win/loss tracking for proposal success rate
 
-## v4.3 — Voice & Media
-
-### Voice Message Transcription
-- Transcribe Telegram voice messages using Whisper API or similar
-- Process transcribed text as normal commands/notes
-- Send meeting recordings → get action items back
-
-### Image/Screenshot Processing
-- Send screenshots of error messages → Claude analyzes
-- Send design mockups → frontend-dev agent implements
-- Already partially works (Claude can read images)
-
-## v4.4 — Daemon Dashboard UI
+## v4.3 — Daemon Dashboard UI
 
 ### Web Dashboard for Daemon Monitoring
 - Local web UI (localhost) showing real-time daemon state
@@ -118,7 +106,7 @@
 - Daemon controls: start/stop/restart, view logs
 - Tech: lightweight (Hono/Elysia + HTMX or simple React), served by the daemon process itself
 
-## v4.5 — Claude Code as a Service
+## v4.4 — Claude Code as a Service
 
 ### Remote/Server Deployment
 - Run the daemon + Claude Code on a remote server (VPS/cloud)
