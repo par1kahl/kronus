@@ -178,6 +178,7 @@ export class SessionManager {
     session: SessionState
   ): Promise<void> {
     let accumulatedText = ""
+    let lastResultText = ""
     let lastStatusUpdate = 0
 
     for await (const event of parseStream(stdout)) {
@@ -189,6 +190,7 @@ export class SessionManager {
 
         if (event.result && event.result !== accumulatedText) {
           // Send the final result text
+          lastResultText = event.result
           const textToSend = event.result
           const chunks = chunkText(textToSend)
           for (const chunk of chunks) {
@@ -239,10 +241,34 @@ export class SessionManager {
       }
     }
 
-    // Only log accumulated text — don't send intermediate monologue to Telegram.
-    // The result event contains the final clean response.
-    if (accumulatedText) {
-      this.logger.debug(`Accumulated ${accumulatedText.length} chars of intermediate text for ${groupId}`)
+    // Don't send intermediate monologue to Telegram — only result events go there.
+    // But persist both to disk for review.
+    if (accumulatedText || lastResultText) {
+      try {
+        const { appendFileSync, mkdirSync, existsSync } = require("fs")
+        const { join } = require("path")
+        const { homedir } = require("os")
+        const transcriptDir = join(homedir(), ".claude", "channels", "telegram", "transcripts", groupId)
+        if (!existsSync(transcriptDir)) mkdirSync(transcriptDir, { recursive: true })
+        const timestamp = new Date().toISOString().replace(/[:.]/g, "-")
+        const transcriptFile = join(transcriptDir, `${timestamp}.md`)
+        const content = [
+          `# Session Transcript`,
+          `- Group: ${groupId}`,
+          `- Session: ${session.sessionId ?? "none"}`,
+          `- Time: ${new Date().toISOString()}`,
+          ``,
+          `## Final Response`,
+          lastResultText || "(no result)",
+          ``,
+          `## Full Intermediate Output`,
+          accumulatedText || "(none)",
+        ].join("\n")
+        appendFileSync(transcriptFile, content)
+        this.logger.info(`Transcript saved: ${transcriptFile}`)
+      } catch {
+        // Best effort
+      }
     }
   }
 
