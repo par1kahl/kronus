@@ -28,6 +28,12 @@ export interface AccessConfig {
 export interface GroupPolicy {
   requireMention: boolean
   allowFrom: string[]
+  /** v4.2: Collaborator mode — "auto" activates when >2 members */
+  collaboratorMode?: "auto" | "on" | "off"
+  /** v4.2: User IDs with Claude access in collaborator mode */
+  collaborators?: string[]
+  /** v4.2: User IDs who can manage collaborators (auto-set on /setup) */
+  adminUsers?: string[]
 }
 
 export interface PendingEntry {
@@ -113,6 +119,56 @@ export interface QuestionOption {
   label: string
   description: string
   preview?: string
+}
+
+// ─── v4.2: Session Discovery Types ──────────────────────────────────
+
+/** Info about a session discovered on disk or from terminal */
+export interface SessionInfo {
+  sessionId: string
+  shortId: string
+  projectPath: string
+  source: "daemon" | "terminal" | "disk"
+  isRunning: boolean
+  lastModified: number
+}
+
+/** Running Claude process detected on the system */
+export interface TerminalSession {
+  pid: number
+  cwd: string
+  args: string
+}
+
+/** Session history entry persisted to session-history.json */
+export interface SessionHistoryEntry {
+  sessionId: string
+  projectPath: string
+  startedAt: string
+  endedAt: string | null
+  source: "daemon" | "terminal" | "resumed"
+}
+
+/** Top-level session-history.json schema */
+export interface SessionHistoryFile {
+  version: 1
+  groups: Record<string, SessionHistoryEntry[]>
+}
+
+/** Result of collaborator mode message check */
+export interface ForwardDecision {
+  forward: boolean
+  strippedText: string
+  replyText: string | null
+}
+
+/** Pending collaborator approval */
+export interface PendingApproval {
+  userId: string
+  username: string
+  groupId: string
+  messageId: number
+  timeout: ReturnType<typeof setTimeout>
 }
 
 /** Daemon configuration */

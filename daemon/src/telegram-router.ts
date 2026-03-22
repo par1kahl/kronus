@@ -1,10 +1,12 @@
 import { Bot, InlineKeyboard, type Context } from "grammy"
 import type { QuestionPayload, QueuedMessage } from "./types"
-import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInboxDir, Logger } from "./config"
+import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInboxDir, registerProject, isGroupAdmin, hasClaudeAccess, addGroupCollaborator, removeGroupCollaborator, setCollaboratorMode, Logger } from "./config"
 import { SessionManager, type SessionCallbacks } from "./session-manager"
+import { CollaboratorManager } from "./collaborator"
+import { detectTerminalSessions, discoverDiskSessions, resolveShortId, loadSessionHistory, formatRelativeTime } from "./session-discovery"
 import { chunkText } from "./stream-parser"
 import { writeFileSync } from "fs"
-import { join, extname } from "path"
+import { join, extname, basename } from "path"
 
 /** Pending question awaiting user response */
 interface PendingQuestion {
@@ -18,6 +20,7 @@ interface PendingQuestion {
 export class TelegramRouter {
   private bot: Bot
   private sessionManager: SessionManager
+  private collaboratorManager: CollaboratorManager
   private logger: Logger
   private pendingQuestions: Map<string, PendingQuestion> = new Map()
   private statusMessages: Map<string, number> = new Map()
@@ -35,6 +38,7 @@ export class TelegramRouter {
     }
 
     this.sessionManager = new SessionManager(callbacks, logger, sessionTimeoutMs)
+    this.collaboratorManager = new CollaboratorManager(this.bot, logger)
     this.setupHandlers()
   }
 
@@ -43,6 +47,15 @@ export class TelegramRouter {
     // Handle callback queries (inline button presses)
     this.bot.on("callback_query:data", async (ctx) => {
       const chatId = String(ctx.chat?.id ?? "")
+      const data = ctx.callbackQuery.data
+
+      // v4.2: Collaborator approval callbacks
+      if (data.startsWith("collab_")) {
+        await this.collaboratorManager.handleApprovalCallback(ctx, chatId, data)
+        return
+      }
+
+      // AskUserQuestion callbacks
       const pending = this.pendingQuestions.get(chatId)
 
       if (!pending) {
@@ -50,7 +63,6 @@ export class TelegramRouter {
         return
       }
 
-      const data = ctx.callbackQuery.data
       if (data.startsWith("answer_")) {
         const idx = parseInt(data.split("_")[1])
         const option = pending.question.options[idx]
@@ -83,6 +95,16 @@ export class TelegramRouter {
         this.pendingQuestions.delete(chatId)
         pending.resolve(messageText)
         return
+      }
+
+      // v4.2: In collaborator mode, ignore messages that don't start with /c
+      // (The /c command handler takes care of forwarding /c messages)
+      if (chatType === "group" || chatType === "supergroup") {
+        const isCollabMode = await this.collaboratorManager.isActive(chatId)
+        if (isCollabMode && !messageText.startsWith("/")) {
+          // Human-to-human chat — bot ignores
+          return
+        }
       }
 
       // Route to session manager
@@ -188,6 +210,13 @@ export class TelegramRouter {
       }
     })
 
+    // ─── v4.2: Chat Member Changes ──────────────────────────────────
+    this.bot.on("chat_member", (ctx) => {
+      const chatId = String(ctx.chat.id)
+      this.collaboratorManager.invalidateCache(chatId)
+      this.logger.debug(`Member change in ${chatId} — collaborator cache invalidated`)
+    })
+
     // ─── Session Control Commands ──────────────────────────────────
 
     // /mode <plan|accept|default|dontask|bypass> — switch permission mode
@@ -267,33 +296,46 @@ export class TelegramRouter {
 
       const sessions = this.sessionManager.getStatus()
       const projects = loadProjects()
+      const sections: string[] = []
 
-      if (sessions.length === 0) {
-        await ctx.reply("No active daemon sessions.")
+      // Daemon sessions
+      if (sessions.length > 0) {
+        const lines = sessions.map((s) => {
+          const project = projects.projects[s.groupId]
+          const name = project?.name ?? "unknown"
+          const status = s.isRunning ? "running" : "idle"
+          const age = Math.round((Date.now() - s.lastActivity) / 1000)
+          const sid = s.sessionId ? `\`${s.sessionId.slice(0, 8)}...\`` : "none"
+          return `- *${name}*: ${status} (${age}s ago, session: ${sid}, queued: ${s.queueSize})`
+        })
+        sections.push(`*Daemon Sessions:*\n${lines.join("\n")}`)
+      }
+
+      // Terminal sessions
+      const terminalSessions = detectTerminalSessions()
+      if (terminalSessions.length > 0) {
+        const lines = terminalSessions.map((s) => `- PID ${s.pid}: \`${s.cwd}\``)
+        sections.push(`*Terminal Sessions:*\n${lines.join("\n")}`)
+      }
+
+      // Disk sessions for this group's project
+      const project = projects.projects[chatId]
+      if (project) {
+        const diskSessions = discoverDiskSessions(project.path).slice(0, 5)
+        if (diskSessions.length > 0) {
+          const lines = diskSessions.map((s) => {
+            return `- \`${s.shortId}...\` — ${formatRelativeTime(s.lastModified)}`
+          })
+          sections.push(`*Recent Sessions (${project.name}):*\n${lines.join("\n")}`)
+        }
+      }
+
+      if (sections.length === 0) {
+        await ctx.reply("No sessions found.")
         return
       }
 
-      const lines = sessions.map((s) => {
-        const project = projects.projects[s.groupId]
-        const name = project?.name ?? "unknown"
-        const status = s.isRunning ? "running" : "idle"
-        const age = Math.round((Date.now() - s.lastActivity) / 1000)
-        const sid = s.sessionId ? s.sessionId.slice(0, 8) + "..." : "none"
-        return `- *${name}*: ${status} (${age}s ago, session: ${sid}, queued: ${s.queueSize})`
-      })
-
-      // Also detect terminal Claude sessions
-      const terminalSessions = this.sessionManager.detectRunningClaudeSessions()
-      let terminalLines = ""
-      if (terminalSessions.length > 0) {
-        terminalLines = "\n\n*Terminal Sessions:*\n" +
-          terminalSessions.map((s) => `- PID ${s.pid}: ${s.cwd}`).join("\n")
-      }
-
-      await ctx.reply(
-        `*Daemon Sessions:*\n${lines.join("\n")}${terminalLines}`,
-        { parse_mode: "Markdown" }
-      )
+      await ctx.reply(sections.join("\n\n") + "\n\nUse /switch <id> to switch sessions.", { parse_mode: "Markdown" })
     })
 
     // /resume <session_id> — attach to an existing session
@@ -382,14 +424,24 @@ export class TelegramRouter {
     // /help command
     this.bot.command("help", async (ctx) => {
       await ctx.reply(
-        "*Kronus Daemon v4.1*\n\n" +
+        "*Kronus Daemon v4.2*\n\n" +
         "Send a message to start a Claude session for this project.\n\n" +
+        "*Setup:*\n" +
+        "/setup — Connect this group to a project\n\n" +
         "*Session Control:*\n" +
         "/mode <plan|accept|default> — Switch permission mode\n" +
         "/new — Start fresh session\n" +
         "/stop — Stop running session\n" +
         "/resume <id> — Attach to existing session\n" +
-        "/sessions — List all sessions\n\n" +
+        "/switch <id> — Switch to a different session\n" +
+        "/sessions — List all sessions\n" +
+        "/history — Past sessions for this group\n\n" +
+        "*Collaborator Mode:*\n" +
+        "/c <message> — Send message to Claude (in collab mode)\n" +
+        "/collab list — Who has Claude access\n" +
+        "/collab add <id> — Grant Claude access\n" +
+        "/collab remove <id> — Revoke Claude access\n" +
+        "/collab on|off|auto — Control collaborator mode\n\n" +
         "*Permissions:*\n" +
         "/trust <tool> — Add tool to allowed list\n\n" +
         "*Info:*\n" +
@@ -399,6 +451,362 @@ export class TelegramRouter {
         "Send photos or documents — they get downloaded and passed to Claude.",
         { parse_mode: "Markdown" }
       )
+    })
+
+    // ─── v4.2: Setup & Onboarding ─────────────────────────────────────
+
+    // /setup — connect this group to a project (groups only)
+    this.bot.command("setup", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const chatType = ctx.chat.type
+      const senderId = String(ctx.from.id)
+
+      // Only works in groups
+      if (chatType === "private") {
+        await ctx.reply("Use /setup in a group chat, not in DMs.")
+        return
+      }
+
+      // Must be a global allowFrom user to set up projects
+      const access = loadAccess()
+      if (!access.allowFrom.includes(senderId)) {
+        await ctx.reply("Only authorized users can set up projects.")
+        return
+      }
+
+      // Check if already mapped
+      const existingProject = loadProjects().projects[chatId]
+      if (existingProject) {
+        await ctx.reply(
+          `This group is already mapped to *${existingProject.name}*\n` +
+          `Path: \`${existingProject.path}\`\n\n` +
+          "Use /new to reset the session, or create a new group for a different project.",
+          { parse_mode: "Markdown" }
+        )
+        return
+      }
+
+      const arg = ctx.match?.trim()
+
+      if (!arg) {
+        // No argument — show running Claude processes and recent project paths
+        const terminalSessions = detectTerminalSessions()
+        const lines: string[] = ["*Available projects:*\n"]
+
+        if (terminalSessions.length > 0) {
+          lines.push("*Running Claude sessions:*")
+          terminalSessions.forEach((session, idx) => {
+            lines.push(`\`${idx + 1}\` — ${session.cwd} (PID ${session.pid})`)
+          })
+        } else {
+          lines.push("_No running Claude sessions detected._")
+        }
+
+        lines.push(
+          "\n*Usage:*",
+          "`/setup 1` — Pick by index",
+          "`/setup /path/to/project` — Pick by path"
+        )
+
+        await ctx.reply(lines.join("\n"), { parse_mode: "Markdown" })
+        return
+      }
+
+      // Argument provided — resolve to a path
+      let projectPath: string
+      const terminalSessions = detectTerminalSessions()
+
+      const idx = parseInt(arg)
+      if (!isNaN(idx) && idx >= 1 && idx <= terminalSessions.length) {
+        // Pick by index
+        projectPath = terminalSessions[idx - 1].cwd
+      } else if (arg.startsWith("/")) {
+        // Pick by absolute path
+        projectPath = arg
+      } else {
+        await ctx.reply("Invalid argument. Use an index (e.g., `/setup 1`) or an absolute path.", { parse_mode: "Markdown" })
+        return
+      }
+
+      // Derive project name from path
+      const projectName = basename(projectPath)
+
+      // Register in both config files
+      registerProject(chatId, projectName, projectPath, senderId)
+
+      // Try to find the most recent session for this project
+      const diskSessions = discoverDiskSessions(projectPath)
+      let sessionNote = ""
+      if (diskSessions.length > 0) {
+        const latestSession = diskSessions[0]
+        this.sessionManager.setSessionId(chatId, latestSession.sessionId)
+        sessionNote = `\nResuming session: \`${latestSession.shortId}...\` (${formatRelativeTime(latestSession.lastModified)})`
+      }
+
+      this.logger.info(`Project setup: ${chatId} → ${projectPath} (by user ${senderId})`)
+
+      await ctx.reply(
+        `Project connected!\n\n` +
+        `*${projectName}*\n` +
+        `Path: \`${projectPath}\`\n` +
+        `Mode: default\n` +
+        `Admin: you${sessionNote}\n\n` +
+        "Send a message to start working.",
+        { parse_mode: "Markdown" }
+      )
+    })
+
+    // ─── v4.2: Session Intelligence ───────────────────────────────────
+
+    // /switch <session_id> — switch to a different session without resetting
+    this.bot.command("switch", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const shortId = ctx.match?.trim()
+      if (!shortId) {
+        await ctx.reply("Usage: /switch <session_id>\n\nUse /sessions or /history to find session IDs.")
+        return
+      }
+
+      const project = loadProjects().projects[chatId]
+      if (!project) {
+        await ctx.reply("This group is not mapped to a project.")
+        return
+      }
+
+      // Resolve short ID to full UUID
+      const fullId = resolveShortId(shortId, project.path)
+      if (!fullId) {
+        // Check if the short ID matches multiple
+        const diskSessions = discoverDiskSessions(project.path)
+        const matches = diskSessions.filter((s) => s.sessionId.startsWith(shortId))
+        if (matches.length > 1) {
+          const matchList = matches.map((s) => `\`${s.shortId}...\``).join(", ")
+          await ctx.reply(`Ambiguous ID. Matches: ${matchList}\n\nProvide more characters.`, { parse_mode: "Markdown" })
+        } else {
+          await ctx.reply(`No session found matching \`${shortId}\`.`, { parse_mode: "Markdown" })
+        }
+        return
+      }
+
+      this.sessionManager.setSessionId(chatId, fullId)
+      await ctx.reply(
+        `Switched to session: \`${fullId.slice(0, 8)}...\`\nNext message will resume this session.`,
+        { parse_mode: "Markdown" }
+      )
+    })
+
+    // /history — past sessions for this group
+    this.bot.command("history", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const project = loadProjects().projects[chatId]
+      if (!project) {
+        await ctx.reply("This group is not mapped to a project.")
+        return
+      }
+
+      // Try session history first, fall back to disk sessions
+      const history = loadSessionHistory(chatId)
+
+      if (history.length > 0) {
+        const lines = history.slice(-10).reverse().map((entry) => {
+          const started = new Date(entry.startedAt).toLocaleString()
+          const sid = entry.sessionId.slice(0, 8)
+          const ended = entry.endedAt ? "ended" : "active"
+          return `\`${sid}...\` — ${started} (${ended}, ${entry.source})`
+        })
+
+        await ctx.reply(
+          `*Session History — ${project.name}*\n\n${lines.join("\n")}\n\n` +
+          "Use /switch <id> to resume a past session.",
+          { parse_mode: "Markdown" }
+        )
+      } else {
+        // Fall back to disk sessions
+        const diskSessions = discoverDiskSessions(project.path).slice(0, 10)
+        if (diskSessions.length === 0) {
+          await ctx.reply("No session history found.")
+          return
+        }
+
+        const lines = diskSessions.map((s) => {
+          return `\`${s.shortId}...\` — ${formatRelativeTime(s.lastModified)} (disk)`
+        })
+
+        await ctx.reply(
+          `*Sessions on disk — ${project.name}*\n\n${lines.join("\n")}\n\n` +
+          "Use /switch <id> to resume a session.",
+          { parse_mode: "Markdown" }
+        )
+      }
+    })
+
+    // ─── v4.2: Collaborator Mode ──────────────────────────────────────
+
+    // /c <message> — send message to Claude in collaborator mode
+    this.bot.command("c", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      const chatType = ctx.chat.type
+
+      // Only works in groups
+      if (chatType === "private") {
+        await ctx.reply("Use /c in group chats with collaborator mode.")
+        return
+      }
+
+      // Check if group is mapped
+      const project = loadProjects().projects[chatId]
+      if (!project) {
+        await ctx.reply("This group is not mapped to a project. Use /setup first.")
+        return
+      }
+
+      // Check if sender has Claude access
+      if (!hasClaudeAccess(chatId, senderId)) {
+        // Trigger approval flow
+        await this.collaboratorManager.requestApproval(ctx, chatId, senderId)
+        return
+      }
+
+      let messageText = ctx.match?.trim() ?? ""
+
+      // Handle /c as a reply — include the replied message
+      if (ctx.message.reply_to_message) {
+        const repliedText = ctx.message.reply_to_message.text ?? ctx.message.reply_to_message.caption ?? ""
+        if (repliedText) {
+          const prefix = messageText ? `${messageText}\n\nContext (replied message):\n` : "Regarding this message:\n"
+          messageText = `${prefix}${repliedText}`
+        }
+      }
+
+      if (!messageText) {
+        await ctx.reply("Usage: /c <message to Claude>\n\nOr reply to a message with /c to include it as context.")
+        return
+      }
+
+      // Show typing indicator
+      try {
+        await ctx.replyWithChatAction("typing")
+      } catch {
+        // Typing indicator is best-effort
+      }
+
+      const queuedMessage: QueuedMessage = {
+        text: messageText,
+        chatId: ctx.chat.id,
+        messageId: ctx.message.message_id,
+        fromId: ctx.from.id,
+        timestamp: Date.now(),
+      }
+
+      await this.sessionManager.handleMessage(chatId, queuedMessage)
+    })
+
+    // /collab — collaborator management
+    this.bot.command("collab", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+
+      if (ctx.chat.type === "private") {
+        await ctx.reply("Use /collab in group chats.")
+        return
+      }
+
+      const project = loadProjects().projects[chatId]
+      if (!project) {
+        await ctx.reply("This group is not mapped to a project. Use /setup first.")
+        return
+      }
+
+      const args = ctx.match?.trim().split(/\s+/) ?? []
+      const subcommand = args[0]?.toLowerCase() ?? ""
+
+      switch (subcommand) {
+        case "list": {
+          const access = loadAccess()
+          const group = access.groups[chatId]
+          const allowFrom = group?.allowFrom ?? []
+          const collaborators = group?.collaborators ?? []
+          const admins = group?.adminUsers ?? []
+          const mode = group?.collaboratorMode ?? "auto"
+
+          const lines = [`*Collaborator Mode: ${mode}*\n`]
+          if (admins.length > 0) lines.push(`*Admins:* ${admins.join(", ")}`)
+          if (allowFrom.length > 0) lines.push(`*Owners:* ${allowFrom.join(", ")}`)
+          if (collaborators.length > 0) lines.push(`*Collaborators:* ${collaborators.join(", ")}`)
+          if (collaborators.length === 0 && allowFrom.length <= 1) {
+            lines.push("\n_No collaborators yet. Use /collab add <user\\_id> to add._")
+          }
+
+          await ctx.reply(lines.join("\n"), { parse_mode: "Markdown" })
+          break
+        }
+
+        case "add": {
+          if (!isGroupAdmin(chatId, senderId)) {
+            await ctx.reply("Only admins can add collaborators.")
+            return
+          }
+          const userId = args[1]
+          if (!userId) {
+            await ctx.reply("Usage: /collab add <user_id>")
+            return
+          }
+          addGroupCollaborator(chatId, userId)
+          await ctx.reply(`Added user ${userId} as collaborator.`)
+          break
+        }
+
+        case "remove": {
+          if (!isGroupAdmin(chatId, senderId)) {
+            await ctx.reply("Only admins can remove collaborators.")
+            return
+          }
+          const userId = args[1]
+          if (!userId) {
+            await ctx.reply("Usage: /collab remove <user_id>")
+            return
+          }
+          const removed = removeGroupCollaborator(chatId, userId)
+          if (removed) {
+            await ctx.reply(`Removed user ${userId} from collaborators.`)
+          } else {
+            await ctx.reply(`User ${userId} is not a collaborator.`)
+          }
+          break
+        }
+
+        case "on":
+        case "off":
+        case "auto": {
+          if (!isGroupAdmin(chatId, senderId)) {
+            await ctx.reply("Only admins can change collaborator mode.")
+            return
+          }
+          setCollaboratorMode(chatId, subcommand as "on" | "off" | "auto")
+          const desc = subcommand === "auto"
+            ? "auto (activates when >2 members)"
+            : subcommand
+          await ctx.reply(`Collaborator mode set to: *${desc}*`, { parse_mode: "Markdown" })
+          break
+        }
+
+        default:
+          await ctx.reply(
+            "*Collaborator commands:*\n" +
+            "/collab list — Who has Claude access\n" +
+            "/collab add <id> — Grant access\n" +
+            "/collab remove <id> — Revoke access\n" +
+            "/collab on|off|auto — Set mode",
+            { parse_mode: "Markdown" }
+          )
+      }
     })
   }
 
@@ -641,8 +1049,9 @@ export class TelegramRouter {
     }
     this.pendingQuestions.clear()
 
-    // Stop sessions
+    // Stop sessions and collaborator manager
     await this.sessionManager.shutdown()
+    this.collaboratorManager.cleanup()
 
     // Stop bot
     this.bot.stop()

@@ -41,41 +41,58 @@
 - Merge v4 branch into main
 - Tag v4.1.0 release
 
-## v4.2 — Onboarding, Session Intelligence & Collaborator Mode
+## v4.2 — Onboarding, Session Intelligence & Collaborator Mode ✅
 
-### Easy Project Onboarding from Existing Terminal Sessions
-**Problem:** User already has Claude sessions running in terminal for various projects. Creating Telegram groups and mapping them manually is friction.
-**Solution:**
+### Easy Project Onboarding from Existing Terminal Sessions ✅
 - `/setup` command in a new Telegram group
 - Daemon scans running `claude` processes on the system, shows their cwds
 - User picks which terminal session to connect: `/setup 1` (by index) or `/setup /path/to/project`
 - Auto-registers the group in access.json + projects.json in one step
-- If a Claude session is running in that dir, grab its session_id for `--resume`
+- `/setup` creator auto-becomes group admin
+- If sessions exist on disk, grabs the most recent session_id for `--resume`
 
-### Full Session Management from Telegram
-**Problem:** Can't list terminal sessions, switch between them, or start specific sessions from Telegram.
-**Solution:**
-- `/sessions` shows both daemon sessions AND terminal `claude` processes (with PIDs, cwds, session IDs)
+### Full Session Management from Telegram ✅
+- `/sessions` shows daemon sessions + terminal processes + recent disk sessions
 - `/resume <session_id>` attaches to ANY Claude session (terminal or daemon)
 - `/switch <session_id>` changes which session this group talks to without starting fresh
-- `/history` shows past session IDs for this group (stored in a sessions log file)
+- `/history` shows past session IDs for this group (stored in session-history.json)
 - Session IDs displayed as short 8-char IDs for easy copy-paste
-- Terminal sessions: daemon reads `~/.claude/projects/*/sessions/` to find session IDs by project path
+- Disk session discovery: reads `~/.claude/projects/<mangled-path>/` for `.jsonl` files
 
-### Collaborator Mode (Multi-User Groups)
-**Problem:** Want to add a friend/colleague to a Telegram group for joint work. Currently, all messages go to Claude.
-**Solution:**
-- When group has >2 members (user + bot), switch to **collaborator mode** automatically
-- In collaborator mode: only messages starting with `/c` are forwarded to Claude
+### Collaborator Mode (Multi-User Groups) ✅
+- Auto-activates when group has >2 members (user + bot + others)
+- In collaborator mode: only `/c <message>` forwarded to Claude
 - Regular messages are human-to-human chat (bot ignores them)
-- `/c analyze the auth module` → forwarded to Claude, response posted in group
-- `/c` with a reply → sends the replied message + any additional text to Claude
-- Bot shows a typing indicator while Claude is working
-- Collaborators can also use bot commands: `/mode`, `/status`, `/sessions`
-- Access control: group's `allowFrom` in access.json controls who can talk to Claude
-- New collaborator sends any /c message → bot prompts group admin to approve
-- `/collab add <user_id>` / `/collab remove <user_id>` for manual management
-- `/collab list` shows who has Claude access in this group
+- `/c` with a reply → sends the replied message + additional text to Claude
+- Bot shows typing indicator while Claude is working
+- `/collab list/add/remove` for access control
+- `/collab on/off/auto` for explicit mode control
+- New collaborator approval flow via inline keyboard buttons
+- Global `allowFrom` users are always admins across all groups
+
+### New Files
+- `daemon/src/session-discovery.ts` — Disk/terminal session scanning, session history
+- `daemon/src/collaborator.ts` — Collaborator mode logic, approval flow, member count caching
+
+## v4.3 — Merge v4 → main + Stabilization
+
+- Verify stability after v4.2 Telegram testing
+- Merge v4 branch into main
+- Tag v4.2.0 release
+
+## v4.4 — Daemon Dashboard UI
+
+### Web Dashboard for Daemon Monitoring
+- Local web UI (localhost) showing real-time daemon state
+- Live view of active sessions: which groups, which projects, running/idle
+- Session logs: see what Claude is doing per project (tool calls, responses)
+- Token usage tracking per project/session (cost visibility)
+- projects.json editor — add/remove/configure projects from the UI
+- access.json editor — manage who can message the bot
+- Daemon controls: start/stop/restart, view logs
+- Tech: lightweight (Hono/Elysia + HTMX or simple React), served by the daemon process itself
+
+## v4.5 — Business Automation & Integrations
 
 ### Proposal Context System
 - Store past proposals, client preferences, project templates in second-brain
@@ -94,19 +111,7 @@
 - Follow-up reminders via Telegram ("You qualified lead X 3 days ago — follow up?")
 - Win/loss tracking for proposal success rate
 
-## v4.3 — Daemon Dashboard UI
-
-### Web Dashboard for Daemon Monitoring
-- Local web UI (localhost) showing real-time daemon state
-- Live view of active sessions: which groups, which projects, running/idle
-- Session logs: see what Claude is doing per project (tool calls, responses)
-- Token usage tracking per project/session (cost visibility)
-- projects.json editor — add/remove/configure projects from the UI
-- access.json editor — manage who can message the bot
-- Daemon controls: start/stop/restart, view logs
-- Tech: lightweight (Hono/Elysia + HTMX or simple React), served by the daemon process itself
-
-## v4.4 — Claude Code as a Service
+## v4.6 — Claude Code as a Service
 
 ### Remote/Server Deployment
 - Run the daemon + Claude Code on a remote server (VPS/cloud)

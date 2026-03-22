@@ -64,7 +64,7 @@ function checkPluginConflict(): void {
 }
 
 async function main(): Promise<void> {
-  console.log("Kronus Daemon v4.1 — Telegram Control Plane")
+  console.log("Kronus Daemon v4.2 — Telegram Control Plane")
   console.log("=============================================\n")
 
   // Pre-flight checks
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   const config = loadDaemonConfig()
   const logger = new Logger(config.logFile)
 
-  logger.info("Starting Kronus Daemon v4.1")
+  logger.info("Starting Kronus Daemon v4.2")
   logger.info(`State dir: ${config.stateDir}`)
   logger.info(`Log file: ${config.logFile}`)
   logger.info(`Session timeout: ${config.sessionTimeoutMs / 1000}s`)
