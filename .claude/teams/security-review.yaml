@@ -1,14 +1,21 @@
 name: security-review
-description: Security team for vulnerability assessment, penetration testing, and compliance audits
+description: Security team for vulnerability assessment, penetration testing, and compliance audits. Parallel scanning with sequential review.
 agents:
   - security-auditor
   - fuzzing-agent
-  - test-generator
   - code-reviewer
+skills:
+  - dep-check
+  - secret-scan
+  - test-gen
 lead: security-auditor
-strategy: sequential
+strategy: fan-out-fan-in
+parallel_groups:
+  scan: [security-auditor, fuzzing-agent, dep-check, secret-scan]
+  review: [code-reviewer]
+  fix: [test-gen]
 use_cases:
   - Comprehensive security audits
   - Vulnerability assessment and remediation
   - Penetration testing with adversarial inputs
-  - Security regression test creation
+  - Compliance and secret detection

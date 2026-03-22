@@ -2,25 +2,35 @@
   "permissions": {
     "allow": [
       "Bash(npm test *)",
+      "Bash(npx vitest *)",
       "Bash(pytest *)",
+      "Bash(go test *)",
+      "Bash(cargo test *)",
+      "Bash(forge test *)",
       "Bash(git log *)",
       "Bash(git diff *)",
       "Bash(git status *)",
       "Bash(git show *)",
+      "Bash(git branch *)",
+      "Bash(gh pr *)",
       "Bash(npm audit *)",
-      "Bash(ls *)"
+      "Bash(pip audit *)",
+      "Bash(cargo audit *)",
+      "Bash(ls *)",
+      "Bash(npx prettier *)",
+      "Bash(npx eslint *)"
     ],
     "deny": [
       "Bash(rm -rf *)",
       "Bash(sudo *)",
-      "Bash(curl *)",
       "Bash(git push --force *)",
-      "Bash(git reset --hard *)"
+      "Bash(git reset --hard *)",
+      "Bash(git checkout -- *)"
     ]
   },
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
-    "KRONUS_VERSION": "3.0"
+    "KRONUS_VERSION": "4.0"
   },
   "hooks": {
     "PreToolUse": [
@@ -41,6 +51,16 @@
           {
             "type": "command",
             "command": "./scripts/hooks/post-write-lint.sh"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "osascript -e 'display notification \"Claude needs your attention\" with title \"Claude Code\" sound name \"Ping\"'"
           }
         ]
       }

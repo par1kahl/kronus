@@ -1,110 +1,163 @@
-# Par1kKronus — Internal Agent System Reference
+# Par1kKronus v4.0 — Internal Architecture Reference
 
-## Agent Architecture
+## System Architecture
 
-Par1kKronus uses a 4-tier agent hierarchy with 18 agents total:
+Par1kKronus v4.0 is a hybrid agent + skill system. Agents handle complex multi-turn work. Skills handle repeatable quick workflows. MCP servers connect external tools. Teams coordinate parallel swarms.
 
-### Tier 1: Orchestration
-- **planner** — Top-level task decomposition. Tools: Read, Write, Task, Glob, Grep. Model: opus (Opus 4.6). Memory: project, MaxTurns: 100.
-- **team-lead** — Meta-orchestrator for agent team (swarm) mode. Tools: Read, Write, Task, Glob, Grep. Model: opus (Opus 4.6). Memory: project, MaxTurns: 100.
+## Agent Reference (10)
 
-### Tier 2: Memory & Context
-- **project-summarizer** — Compresses commits, PRs, meetings into summaries. Tools: Read, Write, Glob, Grep, Bash. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 30.
-- **memory-retriever** — Queries past context with 5 search modes. Tools: Read, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 25.
+### Tier 1: Orchestration (opus)
+- **planner** — Task decomposition, dispatch to agents/skills, parallel planning. Tools: Read, Write, Task, Glob, Grep. Memory: project. MaxTurns: 100.
+- **team-lead** — Agent swarm coordination, parallel execution, fan-out/fan-in. Tools: Read, Write, Task, Glob, Grep. Memory: project. MaxTurns: 100.
 
-### Tier 3: Engineering & Development
-- **ai-engineer** — RAG, prompt engineering, model selection. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 60.
-- **test-generator** — Auto-generates tests (Jest, PyTest, Foundry, Go). Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
-- **test-runner** — Executes tests and triages failures. Tools: Read, Write, Bash, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
-- **code-reviewer** — PR analysis for quality/security/performance. Tools: Read, Write, Glob, Grep, Bash. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
-- **frontend-dev** — React/Next.js/Tailwind specialist. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
-- **backend-infra** — APIs, databases, Docker, Terraform. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
-- **security-auditor** — SAST, dependency scanning, OWASP Top 10. Tools: Read, Write, Bash, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 50.
-- **fuzzing-agent** — Fuzz testing and edge case generation. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
+### Tier 2: Context (sonnet)
+- **memory-retriever** — Query past context with 5 search modes. Tools: Read, Glob, Grep. Memory: project. MaxTurns: 25.
 
-### Tier 4: Business & Automation
-- **proposal-writer** — Technical proposals and SOWs. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: user, MaxTurns: 30.
-- **profile-optimizer** — LinkedIn/Upwork optimization. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: user, MaxTurns: 25.
-- **seo-writer** — SEO-optimized content. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 30.
-- **meeting-notes** — Extract action items from transcripts. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: project, MaxTurns: 25.
-- **ci-commenter** — CI/CD analysis and PR comments. Tools: Read, Write, Glob, Grep. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 25.
-- **agent-tester** — Agent validation and testing. Tools: Read, Glob, Grep, Task. Model: sonnet (Sonnet 4.6). Memory: local, MaxTurns: 60.
+### Tier 3: Engineering (sonnet)
+- **ai-engineer** — RAG, prompt engineering, model selection, evaluation. Tools: Read, Write, Glob, Grep. Memory: project. MaxTurns: 60.
+- **frontend-dev** — React/Next.js/Tailwind, forms, routing, state. Tools: Read, Write, Glob, Grep. Memory: local. MaxTurns: 50.
+- **backend-infra** — APIs, databases, Docker, Terraform, auth, caching. Tools: Read, Write, Glob, Grep. Memory: local. MaxTurns: 50.
+- **code-reviewer** — PR analysis, quality/security/performance. Tools: Read, Write, Glob, Grep, Bash. Memory: local. MaxTurns: 50.
+- **security-auditor** — SAST, dependency scanning, OWASP Top 10. Tools: Read, Write, Bash, Glob, Grep. Memory: local. MaxTurns: 50.
+- **fuzzing-agent** — Fuzz testing, edge case generation. Tools: Read, Write, Glob, Grep. Memory: local. MaxTurns: 30.
 
-## Frontmatter Field Reference
+### Tier 4: Business (sonnet)
+- **proposal-writer** — Proposals, SOWs, RFP responses. Tools: Read, Write, Glob, Grep. Memory: user. MaxTurns: 30.
 
-| Field | Required | Type | Description |
-|-------|----------|------|-------------|
-| `name` | Yes | string | Kebab-case unique identifier |
-| `description` | Yes | string | When to invoke (Claude uses this for routing) |
-| `tools` | No | string | Comma-separated tool names |
-| `model` | No | string | sonnet, opus, haiku |
-| `memory` | No | string | project, local, user, none |
-| `maxTurns` | No | integer | Max agentic turns before stopping |
-| `permissionMode` | No | string | default, permissive, strict |
+## Skill Reference (19 + 4 composite)
 
-### Memory Modes
-- **project** — Shared memory across agents in this project (planner, team-lead, summarizer, retriever, ai-engineer, meeting-notes)
-- **local** — Agent-specific memory, not shared (engineering + testing agents)
-- **user** — Persistent across projects for user-specific context (proposal-writer, profile-optimizer)
-- **none** — No memory persistence
+### Development (4)
+| Skill | Model | Context | Tools |
+|-------|-------|---------|-------|
+| test-gen | sonnet | fork | Read, Write, Glob, Grep |
+| test-run | sonnet | fork | Read, Write, Bash, Glob, Grep |
+| ci-comment | haiku | fork | Read, Write, Glob |
+| quick-review | sonnet | fork | Read, Glob, Grep |
 
-## Workflow Patterns
+### Business (4)
+| Skill | Model | Context | Tools |
+|-------|-------|---------|-------|
+| upwork-proposal | sonnet | fork | Read, Write, WebFetch, Glob, Grep |
+| lead-qualify | haiku | fork | Read, Write |
+| cold-outreach | sonnet | fork | Read, Write, Glob, Grep |
+| invoice-gen | haiku | fork | Read, Write |
+
+### Content (5)
+| Skill | Model | Context | Tools |
+|-------|-------|---------|-------|
+| seo-article | sonnet | fork | Read, Write, Glob, Grep, WebSearch |
+| profile-optimize | sonnet | fork | Read, Write, Glob, Grep |
+| linkedin-post | sonnet | fork | Read, Write |
+| case-study | sonnet | fork | Read, Write, Glob, Grep |
+| github-readme | sonnet | fork | Read, Write, Glob, Grep |
+
+### Productivity (4)
+| Skill | Model | Context | Tools |
+|-------|-------|---------|-------|
+| meeting-notes | haiku | fork | Read, Write |
+| daily-briefing | sonnet | fork | Read, Bash, Glob, Grep |
+| project-summary | haiku | fork | Read, Bash, Glob, Grep |
+| standup-update | haiku | fork | Read, Bash, Glob, Grep |
+
+### Security (2)
+| Skill | Model | Context | Tools |
+|-------|-------|---------|-------|
+| dep-check | haiku | fork | Read, Bash, Glob, Grep |
+| secret-scan | haiku | fork | Read, Glob, Grep |
+
+### Composite (4)
+| Skill | Model | Agent | Purpose |
+|-------|-------|-------|---------|
+| plan | opus | planner | Task breakdown |
+| review | sonnet | code-reviewer | Code review pipeline |
+| test | sonnet | — | test-gen → test-run chain |
+| audit | sonnet | security-auditor | Security audit pipeline |
+
+## Execution Patterns
 
 ### Sequential Pipeline
 ```
-planner → ai-engineer → backend-infra → frontend-dev → test-generator → test-runner → code-reviewer
+planner → ai-engineer → backend-infra → frontend-dev → test-gen → test-run → code-reviewer
 ```
 
-### Security Audit
+### Parallel Execution
 ```
-security-auditor → fuzzing-agent → test-generator → code-reviewer
-```
-
-### Business Flow
-```
-memory-retriever → proposal-writer → meeting-notes
-```
-
-### Agent Team (Swarm) Mode
-```
-team-lead coordinates: [engineering team] or [security team] or [full-stack team] or [business team]
+security-auditor ─┐
+fuzzing-agent ─────┤ (parallel scan)
+dep-check ─────────┤
+secret-scan ───────┘
+→ code-reviewer (sequential review)
 ```
 
-## Team Configurations
-
-Teams are defined in `.claude/teams/`:
-- **engineering** — planner, ai-engineer, code-reviewer, test-generator, test-runner
-- **security-review** — security-auditor, fuzzing-agent, test-generator, code-reviewer
-- **full-stack** — planner, frontend-dev, backend-infra, test-generator, security-auditor
-- **business** — proposal-writer, profile-optimizer, seo-writer, memory-retriever
-
-## Slash Commands
-
-All commands are in `.claude/commands/`:
-- `/plan` — Task breakdown with agent assignments
-- `/review` — Code review pipeline
-- `/test` — Test generation and execution
-- `/audit` — Security audit pipeline
-- `/briefing` — Daily project briefing
-- `/propose` — Proposal drafting
-- `/summarize` — Project summarization
-- `/deploy-agents` — Deploy agents to target directory
-
-## Output Standard
-
-All agents return structured JSON:
-```json
-{
-  "agent": "agent-name",
-  "summary": "Brief description",
-  "artifact": { ... },
-  "next_actions": [...]
-}
+### Agent Team (Swarm)
 ```
+team-lead coordinates:
+  teammate-1 (own context) ─┐
+  teammate-2 (own context) ──┼→ shared task list + mailbox
+  teammate-3 (own context) ─┘
+```
+
+### Lead → Proposal Pipeline
+```
+lead-qualify → upwork-proposal → proposal-writer (if complex)
+```
+
+### Content Blitz (parallel)
+```
+seo-article ───┐
+linkedin-post ──┤ (all parallel)
+case-study ─────┘
+→ profile-optimize (update with references)
+```
+
+## MCP Servers
+
+Configured in `.claude/mcp.json`:
+
+| Server | Package | Auth |
+|--------|---------|------|
+| github | @modelcontextprotocol/server-github | GITHUB_TOKEN |
+| playwright | @playwright/mcp | none |
+| brave-search | @brave/brave-search-mcp-server | BRAVE_API_KEY |
+| context7 | @upstash/context7-mcp | optional |
+| filesystem | @modelcontextprotocol/server-filesystem | path config |
+| memory | @modelcontextprotocol/server-memory | none |
+| notion | @notionhq/notion-mcp-server | NOTION_TOKEN |
+| slack | remote: https://mcp.slack.com/ | OAuth |
+| linear | remote: https://mcp.linear.app/mcp | OAuth |
+
+## Teams
+
+Defined in `.claude/teams/`:
+- **engineering** — pipeline: design → parallel implement → validate
+- **security** — fan-out/fan-in: parallel scan → sequential review
+- **full-stack** — pipeline: design → parallel build → parallel validate
+- **business** — fan-out/fan-in: context → parallel generate → review
+
+## Hooks
+
+| Event | Trigger | Action |
+|-------|---------|--------|
+| PreToolUse: Bash | All bash commands | pre-bash-check.sh (block destructive) |
+| PostToolUse: Write\|Edit | File changes | post-write-lint.sh (auto-lint) |
+| Notification | Claude needs attention | macOS notification with sound |
 
 ## Security Notes
 
-- Only 3 agents have Bash access: test-runner, code-reviewer, security-auditor
-- Bash-enabled agents have explicit security policies
-- Destructive commands blocked by pre-bash-check hook
-- All file writes trigger post-write-lint hook
+- Only 2 agents have Bash: code-reviewer, security-auditor
+- Only 4 skills have Bash: test-run, daily-briefing, project-summary, standup-update, dep-check
+- Bash skills restricted to specific commands (test runners, git, audit tools)
+- Pre-bash-check hook blocks destructive commands globally
+- Post-write-lint hook validates all file changes
+
+## Rules
+
+| Rule | Purpose |
+|------|---------|
+| agent-output.md | Structured JSON output for agents |
+| skill-output.md | Markdown output for skills |
+| coding-standards.md | TypeScript/Python standards |
+| testing.md | 80%+ coverage, AAA pattern |
+| security.md | Secrets, validation, auth |
+| cost-control.md | Model routing (haiku/sonnet/opus) |
+| client-voice.md | Tone for client-facing content |

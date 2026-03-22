@@ -1,58 +1,99 @@
-# Par1kKronus - Claude Code Agent System
+# Par1kKronus v4.0 — Claude Code Operating System
 
 ## Overview
 
-Par1kKronus is an 18-agent multi-tier system for AI engineering, full-stack development, security auditing, and business automation. Agents are in `.claude/agents/` and auto-discovered by Claude Code.
+Par1kKronus is a hybrid agent + skill system for AI engineering, full-stack development, security auditing, lead generation, and business automation. It runs globally on macOS via Claude Code.
 
-## Agent Roster
+**Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 9 MCP servers + 4 teams + hooks + Telegram channel.
 
-| Agent | Tier | Role |
-|-------|------|------|
-| planner | 1 | Task orchestration and dispatch |
-| team-lead | 1 | Agent team (swarm) orchestrator |
-| project-summarizer | 2 | Compress project updates into summaries |
-| memory-retriever | 2 | Query past project context |
-| ai-engineer | 3 | RAG, prompt engineering, model selection |
-| test-generator | 3 | Auto-generate unit/integration tests |
-| test-runner | 3 | Execute tests, triage failures |
-| code-reviewer | 3 | PR analysis, quality/security review |
-| frontend-dev | 3 | React/Next.js/Tailwind development |
-| backend-infra | 3 | APIs, databases, Docker, Terraform |
-| security-auditor | 3 | SAST, dependency scanning, OWASP |
-| fuzzing-agent | 3 | Fuzz testing and edge case generation |
-| proposal-writer | 4 | Technical proposals and SOWs |
-| profile-optimizer | 4 | LinkedIn/Upwork profile optimization |
-| seo-writer | 4 | SEO-optimized content creation |
-| meeting-notes | 4 | Extract action items from transcripts |
-| ci-commenter | 4 | CI/CD result analysis and PR comments |
-| agent-tester | 4 | Agent validation and testing |
+## Agents (10 — complex multi-turn work)
 
-## Slash Commands
+| Agent | Tier | Model | Domain |
+|-------|------|-------|--------|
+| planner | 1 | opus | Task orchestration, dispatch, parallel planning |
+| team-lead | 1 | opus | Agent swarm coordination |
+| ai-engineer | 3 | sonnet | RAG, prompt engineering, model selection |
+| frontend-dev | 3 | sonnet | React/Next.js/Tailwind |
+| backend-infra | 3 | sonnet | APIs, databases, Docker, Terraform |
+| code-reviewer | 3 | sonnet | PR analysis, quality/security review |
+| security-auditor | 3 | sonnet | SAST, dependency scanning, OWASP |
+| fuzzing-agent | 3 | sonnet | Fuzz testing, edge case generation |
+| proposal-writer | 4 | sonnet | Proposals, SOWs, RFP responses |
+| memory-retriever | 2 | sonnet | Query past project context |
 
-| Command | Description |
-|---------|-------------|
-| `/plan` | Break down a task into agent-assigned steps |
-| `/review` | Run code review on recent changes |
-| `/test` | Generate and run tests |
-| `/audit` | Security audit pipeline |
-| `/briefing` | Daily project briefing |
-| `/propose` | Draft a client proposal |
-| `/summarize` | Summarize recent git activity |
-| `/deploy-agents` | Copy agents to target directory |
+## Skills (19 — quick workflows)
 
-## Coding Standards
+| Skill | Model | Domain | Trigger |
+|-------|-------|--------|---------|
+| /test-gen | sonnet | Dev | "write tests for" |
+| /test-run | sonnet | Dev | "run tests" |
+| /ci-comment | haiku | Dev | CI output pasted |
+| /quick-review | sonnet | Dev | "review this file" |
+| /upwork-proposal | sonnet | Business | "cover letter", job posting |
+| /lead-qualify | haiku | Business | "qualify this lead" |
+| /cold-outreach | sonnet | Business | "outreach email" |
+| /invoice-gen | haiku | Business | "generate invoice" |
+| /seo-article | sonnet | Content | "write article" |
+| /profile-optimize | sonnet | Content | "optimize my profile" |
+| /linkedin-post | sonnet | Content | "LinkedIn post" |
+| /case-study | sonnet | Content | "case study" |
+| /github-readme | sonnet | Content | "write readme" |
+| /meeting-notes | haiku | Productivity | transcript pasted |
+| /daily-briefing | sonnet | Productivity | "briefing" |
+| /project-summary | haiku | Productivity | "summarize" |
+| /standup-update | haiku | Productivity | "standup" |
+| /dep-check | haiku | Security | "check dependencies" |
+| /secret-scan | haiku | Security | "scan for secrets" |
 
-- TypeScript/Python with strict typing
-- All agents return structured JSON output
-- 80%+ test coverage target
-- Never hardcode secrets; use environment variables
-- See `.claude/rules/` for detailed rules
+## Composite Skills (replace old commands)
+
+| Skill | Chains | Purpose |
+|-------|--------|---------|
+| /plan | planner agent | Task breakdown with agent/skill assignments |
+| /review | code-reviewer + security-auditor | Code review pipeline |
+| /test | test-gen → test-run | Generate + execute tests |
+| /audit | security-auditor + dep-check + secret-scan | Security audit pipeline |
+
+## MCP Servers (9)
+
+| Server | Type | Purpose |
+|--------|------|---------|
+| GitHub | stdio | PRs, issues, repo search |
+| Playwright | stdio | Browser automation, scraping |
+| Brave Search | stdio | Web search for research |
+| Context7 | stdio | Up-to-date library docs |
+| Filesystem | stdio | Second brain access |
+| Memory | stdio | Persistent knowledge graph |
+| Notion | stdio | Knowledge base, project docs |
+| Slack | http | Client communication |
+| Linear | http | Issue tracking |
+
+## Teams (4 — agent swarm configs)
+
+| Team | Members | Strategy |
+|------|---------|----------|
+| engineering | planner, ai-engineer, code-reviewer, frontend-dev, backend-infra + test skills | pipeline |
+| security | security-auditor, fuzzing-agent, code-reviewer + scan skills | fan-out/fan-in |
+| full-stack | planner, frontend-dev, backend-infra, security-auditor + test skills | pipeline |
+| business | proposal-writer, memory-retriever + lead/content skills | fan-out/fan-in |
+
+## Routing Rules
+
+- **Simple extraction/formatting** → Skill (haiku)
+- **Implementation/analysis** → Skill (sonnet) or Agent (sonnet)
+- **Multi-file exploration/architecture** → Agent (sonnet)
+- **Orchestration/planning** → Agent (opus)
+- **External system interaction** → MCP server
+- **Multiple independent tasks** → Parallel execution
+- **Large cross-cutting work** → Team swarm
 
 ## Key Paths
 
 - Agents: `.claude/agents/`
-- Commands: `.claude/commands/`
+- Skills: `.claude/skills/`
 - Rules: `.claude/rules/`
 - Teams: `.claude/teams/`
+- MCP: `.claude/mcp.json`
+- Settings: `.claude/settings.json`
 - Scripts: `scripts/`
 - Docs: `docs/`

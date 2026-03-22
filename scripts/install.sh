@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Install Par1kKronus agents globally or locally
+# install.sh — Install Par1kKronus v4.0 agents, skills, and configuration
 # Usage: ./scripts/install.sh [--local] [--uninstall] [--dry-run]
 
 set -euo pipefail
@@ -18,12 +18,12 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Install Par1kKronus agents and configuration.
+Install Par1kKronus v4.0 agents, skills, and configuration.
 
 Options:
   --local       Install to current project directory only
   --global      Install to ~/.claude/ for system-wide use (default)
-  --uninstall   Remove installed agents and configs
+  --uninstall   Remove installed agents, skills, and configs
   --dry-run     Preview what would be installed without making changes
   -h, --help    Show this help message
 
@@ -60,25 +60,28 @@ run() {
 # ─── Uninstall ───────────────────────────────────────────────────────────────
 
 do_uninstall() {
-  log_header "Uninstalling Par1kKronus"
+  log_header "Uninstalling Par1kKronus v4.0"
 
   if [[ "$MODE" == "global" ]]; then
+    # Remove agents
     for agent in "${AGENTS[@]}"; do
       local agent_file="${GLOBAL_AGENTS_DIR}/${agent}.md"
       if [[ -f "$agent_file" ]]; then
         run rm "$agent_file"
-        log_success "Removed: $agent_file"
+        log_success "Removed agent: $agent"
       fi
     done
 
-    # Remove commands
-    if [[ -d "$GLOBAL_COMMANDS_DIR" ]]; then
-      for cmd_file in "${KRONUS_COMMANDS_DIR}"/*.md; do
-        local basename
-        basename=$(basename "$cmd_file")
-        run rm -f "${GLOBAL_COMMANDS_DIR}/${basename}"
+    # Remove skills
+    if [[ -d "${GLOBAL_CLAUDE_DIR}/skills" ]]; then
+      for skill_dir in "${KRONUS_ROOT}/.claude/skills"/*/; do
+        local skill_name
+        skill_name=$(basename "$skill_dir")
+        if [[ -d "${GLOBAL_CLAUDE_DIR}/skills/${skill_name}" ]]; then
+          run rm -rf "${GLOBAL_CLAUDE_DIR}/skills/${skill_name}"
+          log_success "Removed skill: $skill_name"
+        fi
       done
-      log_success "Removed global commands"
     fi
 
     # Remove rules
@@ -111,15 +114,15 @@ do_install() {
 
   if [[ "$MODE" == "global" ]]; then
     target_dir="$GLOBAL_CLAUDE_DIR"
-    log_header "Installing Par1kKronus globally to ${target_dir}"
+    log_header "Installing Par1kKronus v4.0 globally to ${target_dir}"
   else
     target_dir="${PWD}/.claude"
-    log_header "Installing Par1kKronus locally to ${target_dir}"
+    log_header "Installing Par1kKronus v4.0 locally to ${target_dir}"
   fi
 
   # Create directories
   run mkdir -p "${target_dir}/agents"
-  run mkdir -p "${target_dir}/commands"
+  run mkdir -p "${target_dir}/skills"
   run mkdir -p "${target_dir}/rules"
 
   # Backup existing configs
@@ -127,34 +130,44 @@ do_install() {
     backup_file "${target_dir}/CLAUDE.md"
   fi
 
-  # Copy agents
-  log_info "Installing ${#AGENTS[@]} agents..."
-  for agent in "${AGENTS[@]}"; do
-    local src="${KRONUS_AGENTS_DIR}/${agent}.md"
-    local dst="${target_dir}/agents/${agent}.md"
-    if [[ -f "$src" ]]; then
-      if [[ -f "$dst" ]]; then
-        backup_file "$dst"
-      fi
-      run cp "$src" "$dst"
-      log_success "  ${agent}"
-    else
-      log_warn "  ${agent} — source not found"
-    fi
-  done
-
-  # Copy commands
-  log_info "Installing slash commands..."
-  for cmd_file in "${KRONUS_COMMANDS_DIR}"/*.md; do
-    if [[ -f "$cmd_file" ]]; then
+  # ── Install Agents ──────────────────────────────────────────────────────
+  local agent_count=0
+  log_info "Installing agents..."
+  for agent_file in "${KRONUS_AGENTS_DIR}"/*.md; do
+    if [[ -f "$agent_file" ]]; then
       local basename
-      basename=$(basename "$cmd_file")
-      run cp "$cmd_file" "${target_dir}/commands/${basename}"
-      log_success "  /${basename%.md}"
+      basename=$(basename "$agent_file")
+      if [[ "$basename" == "README.md" ]]; then continue; fi
+      if [[ -f "${target_dir}/agents/${basename}" ]]; then
+        backup_file "${target_dir}/agents/${basename}"
+      fi
+      run cp "$agent_file" "${target_dir}/agents/${basename}"
+      log_success "  ${basename%.md}"
+      ((agent_count++))
     fi
   done
 
-  # Copy rules
+  # ── Install Skills ─────────────────────────────────────────────────────
+  local skill_count=0
+  log_info "Installing skills..."
+  for skill_dir in "${KRONUS_ROOT}/.claude/skills"/*/; do
+    if [[ -d "$skill_dir" ]]; then
+      local skill_name
+      skill_name=$(basename "$skill_dir")
+      run mkdir -p "${target_dir}/skills/${skill_name}"
+      # Copy all files in the skill directory
+      for skill_file in "$skill_dir"*; do
+        if [[ -f "$skill_file" ]]; then
+          run cp "$skill_file" "${target_dir}/skills/${skill_name}/"
+        fi
+      done
+      log_success "  /${skill_name}"
+      ((skill_count++))
+    fi
+  done
+
+  # ── Install Rules ──────────────────────────────────────────────────────
+  local rule_count=0
   log_info "Installing rules..."
   for rule_file in "${KRONUS_RULES_DIR}"/*.md; do
     if [[ -f "$rule_file" ]]; then
@@ -162,10 +175,11 @@ do_install() {
       basename=$(basename "$rule_file")
       run cp "$rule_file" "${target_dir}/rules/${basename}"
       log_success "  ${basename}"
+      ((rule_count++))
     fi
   done
 
-  # Copy CLAUDE.md
+  # ── Install CLAUDE.md ──────────────────────────────────────────────────
   if [[ "$MODE" == "global" ]]; then
     local global_claude="${KRONUS_ROOT}/global/CLAUDE.md"
     if [[ -f "$global_claude" ]]; then
@@ -177,7 +191,39 @@ do_install() {
     log_success "Installed project CLAUDE.md"
   fi
 
-  # Set environment variable in shell RC
+  # ── Install MCP Config ─────────────────────────────────────────────────
+  if [[ "$MODE" == "global" ]]; then
+    local mcp_src="${KRONUS_ROOT}/.claude/mcp.json"
+    local mcp_dst="${target_dir}/mcp.json"
+    if [[ -f "$mcp_src" ]]; then
+      if [[ -f "$mcp_dst" ]]; then
+        backup_file "$mcp_dst"
+      fi
+      run cp "$mcp_src" "$mcp_dst"
+      log_success "Installed MCP server configuration (9 servers)"
+    fi
+  fi
+
+  # ── Create Second Brain ────────────────────────────────────────────────
+  if [[ "$MODE" == "global" ]]; then
+    local brain_dir="${HOME}/second-brain"
+    if [[ ! -d "$brain_dir" ]]; then
+      run mkdir -p "${brain_dir}/Projects"
+      run mkdir -p "${brain_dir}/Areas/AI-Engineering"
+      run mkdir -p "${brain_dir}/Areas/Full-Stack"
+      run mkdir -p "${brain_dir}/Areas/Security"
+      run mkdir -p "${brain_dir}/Areas/Business"
+      run mkdir -p "${brain_dir}/Resources/Templates"
+      run mkdir -p "${brain_dir}/Resources/Code-Snippets"
+      run mkdir -p "${brain_dir}/Resources/API-Docs"
+      run mkdir -p "${brain_dir}/Archive"
+      log_success "Created second-brain PARA structure at ${brain_dir}"
+    else
+      log_info "Second-brain already exists at ${brain_dir}"
+    fi
+  fi
+
+  # ── Set Environment Variable ───────────────────────────────────────────
   if [[ "$MODE" == "global" ]]; then
     local shell_rc
     if [[ -n "${ZSH_VERSION:-}" ]] || [[ "$SHELL" == */zsh ]]; then
@@ -190,19 +236,27 @@ do_install() {
     if [[ -f "$shell_rc" ]] && ! grep -q "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS" "$shell_rc"; then
       if ! $DRY_RUN; then
         echo "" >> "$shell_rc"
-        echo "# Par1kKronus agent teams" >> "$shell_rc"
+        echo "# Par1kKronus v4.0 agent teams" >> "$shell_rc"
         echo "$env_line" >> "$shell_rc"
       fi
       log_success "Added CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 to ${shell_rc}"
     fi
   fi
 
-  log_header "Installation Complete"
-  log_info "Installed: ${#AGENTS[@]} agents, $(ls "${KRONUS_COMMANDS_DIR}"/*.md 2>/dev/null | wc -l | tr -d ' ') commands, $(ls "${KRONUS_RULES_DIR}"/*.md 2>/dev/null | wc -l | tr -d ' ') rules"
+  # ── Summary ────────────────────────────────────────────────────────────
+  log_header "Installation Complete — Par1kKronus v4.0"
+  log_info "Installed: ${agent_count} agents, ${skill_count} skills, ${rule_count} rules"
+  log_info "MCP servers: github, playwright, brave-search, context7, filesystem, memory, notion, slack, linear"
 
   if [[ "$MODE" == "global" ]]; then
-    log_info "Agents are now available in any directory via Claude Code"
+    log_info ""
+    log_info "Agents and skills are now available in any directory via Claude Code"
     log_info "Run 'source ${shell_rc:-~/.zshrc}' or restart your terminal"
+    log_info ""
+    log_info "Next steps:"
+    log_info "  1. Set env vars: GITHUB_TOKEN, BRAVE_API_KEY, NOTION_TOKEN"
+    log_info "  2. Set up Telegram channel: /plugin install telegram@claude-plugins-official"
+    log_info "  3. Try: /daily-briefing, /upwork-proposal, /audit"
   fi
 }
 
