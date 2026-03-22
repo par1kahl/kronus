@@ -139,9 +139,15 @@ export function markdownToTelegramHtml(text: string): string {
   // Step 3: Escape HTML in remaining text
   result = escapeHtml(result)
 
-  // Step 4: Headings — visual hierarchy with separator
-  result = result.replace(/^#{1,2}\s+(.+)$/gm, "\n<b>$1</b>")
-  result = result.replace(/^#{3,6}\s+(.+)$/gm, "<b>$1</b>")
+  // Step 4: Headings — visual hierarchy
+  // H1: decorated title block
+  result = result.replace(/^#\s+(.+)$/gm, "\n━━━━━━━━━━━━━━━\n<b>📌 $1</b>\n━━━━━━━━━━━━━━━")
+  // H2: section header with line
+  result = result.replace(/^##\s+(.+)$/gm, "\n<b>▸ $1</b>\n───────────")
+  // H3: subsection
+  result = result.replace(/^###\s+(.+)$/gm, "\n<b>• $1</b>")
+  // H4-H6: minor headings
+  result = result.replace(/^#{4,6}\s+(.+)$/gm, "<b>$1</b>")
 
   // Step 5: Bold — **text**
   result = result.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")

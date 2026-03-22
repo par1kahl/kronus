@@ -5476,9 +5476,16 @@ function markdownToTelegramHtml(text) {
     return `\x00INLINE_${idx}\x00`;
   });
   result = escapeHtml(result);
-  result = result.replace(/^#{1,2}\s+(.+)$/gm, `
-<b>$1</b>`);
-  result = result.replace(/^#{3,6}\s+(.+)$/gm, "<b>$1</b>");
+  result = result.replace(/^#\s+(.+)$/gm, `
+\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501
+<b>\uD83D\uDCCC $1</b>
+\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501`);
+  result = result.replace(/^##\s+(.+)$/gm, `
+<b>\u25B8 $1</b>
+\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500`);
+  result = result.replace(/^###\s+(.+)$/gm, `
+<b>\u2022 $1</b>`);
+  result = result.replace(/^#{4,6}\s+(.+)$/gm, "<b>$1</b>");
   result = result.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   result = result.replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, "<i>$1</i>");
   result = result.replace(/~~(.+?)~~/g, "<s>$1</s>");
