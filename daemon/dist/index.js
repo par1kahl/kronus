@@ -5441,20 +5441,24 @@ function formatToolStatus(toolUse) {
     case "Bash": {
       const cmd = input.command ?? "";
       const shortCmd = cmd.length > 60 ? cmd.slice(0, 57) + "..." : cmd;
-      return `Running: \`${shortCmd}\``;
+      return `Running: <code>${escapeHtml(shortCmd)}</code>`;
     }
     case "Read":
-      return `Reading: \`${input.file_path}\``;
+      return `Reading: <code>${escapeHtml(String(input.file_path))}</code>`;
     case "Write":
-      return `Writing: \`${input.file_path}\``;
+      return `Writing: <code>${escapeHtml(String(input.file_path))}</code>`;
     case "Edit":
-      return `Editing: \`${input.file_path}\``;
+      return `Editing: <code>${escapeHtml(String(input.file_path))}</code>`;
     case "Glob":
-      return `Searching: \`${input.pattern}\``;
+      return `Searching: <code>${escapeHtml(String(input.pattern))}</code>`;
     case "Grep":
-      return `Searching for: \`${input.pattern}\``;
+      return `Searching for: <code>${escapeHtml(String(input.pattern))}</code>`;
+    case "Agent":
+      return `Spawning agent: <code>${escapeHtml(String(input.subagent_type ?? input.description ?? name))}</code>`;
+    case "Skill":
+      return `Running: <code>/${escapeHtml(String(input.skill ?? ""))}</code>`;
     default:
-      return `Using: ${name}`;
+      return `Using: <code>${escapeHtml(name)}</code>`;
   }
 }
 function markdownToTelegramHtml(text) {
@@ -5462,7 +5466,7 @@ function markdownToTelegramHtml(text) {
   let result = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_match, lang, code) => {
     const idx = codeBlocks.length;
     const langAttr = lang ? ` class="language-${lang}"` : "";
-    codeBlocks.push(`<pre><code${langAttr}>${code.trimEnd()}</code></pre>`);
+    codeBlocks.push(`<pre><code${langAttr}>${escapeHtml(code.trimEnd())}</code></pre>`);
     return `\x00CODEBLOCK_${idx}\x00`;
   });
   const inlineCodes = [];
@@ -5472,15 +5476,23 @@ function markdownToTelegramHtml(text) {
     return `\x00INLINE_${idx}\x00`;
   });
   result = escapeHtml(result);
-  result = result.replace(/^#{1,6}\s+(.+)$/gm, "<b>$1</b>");
+  result = result.replace(/^#{1,2}\s+(.+)$/gm, `
+<b>$1</b>`);
+  result = result.replace(/^#{3,6}\s+(.+)$/gm, "<b>$1</b>");
   result = result.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   result = result.replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, "<i>$1</i>");
   result = result.replace(/~~(.+?)~~/g, "<s>$1</s>");
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
-  result = result.replace(/^---+$/gm, "\u2014\u2014\u2014\u2014\u2014");
+  result = result.replace(/(?<!\w)(\/[a-z][a-z0-9_-]*)(?!\w)/g, "<code>$1</code>");
+  result = result.replace(/^[\t ]*[-*]\s+(.+)$/gm, "  \u2022 $1");
+  result = result.replace(/^[\t ]*(\d+)\.\s+(.+)$/gm, "  $1. $2");
+  result = result.replace(/^---+$/gm, "");
+  result = result.replace(/\n{3,}/g, `
+
+`);
   result = result.replace(/\x00INLINE_(\d+)\x00/g, (_match, idx) => inlineCodes[parseInt(idx)]);
   result = result.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_match, idx) => codeBlocks[parseInt(idx)]);
-  return result;
+  return result.trim();
 }
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -5762,6 +5774,7 @@ class SessionManager {
           this.logger.error(`Failed to record session history: ${error}`);
         }
       }
+      await this.autoCommit(groupId, session.projectPath, userMessage);
       this.callbacks.onSessionEnd(groupId, session.sessionId);
       if (session.messageQueue.length > 0) {
         const nextMessage = session.messageQueue.shift();
@@ -5889,6 +5902,37 @@ class SessionManager {
     }
     this.sessions.delete(groupId);
     return true;
+  }
+  async autoCommit(groupId, projectPath, userMessage) {
+    try {
+      const gitCheck = Bun.spawnSync(["git", "rev-parse", "--git-dir"], { cwd: projectPath });
+      if (gitCheck.exitCode !== 0) {
+        this.logger.debug(`Skipping auto-commit for ${projectPath}: not a git repo`);
+        return;
+      }
+      const statusResult = Bun.spawnSync(["git", "status", "--porcelain"], { cwd: projectPath });
+      const changes = statusResult.stdout.toString().trim();
+      if (!changes)
+        return;
+      Bun.spawnSync(["git", "add", "-A"], { cwd: projectPath });
+      const shortMsg = userMessage.length > 60 ? userMessage.slice(0, 57) + "..." : userMessage;
+      const commitMsg = `[kronus-daemon] ${shortMsg}
+
+Auto-committed by Kronus daemon after Telegram session.
+Group: ${groupId}`;
+      const commitResult = Bun.spawnSync(["git", "commit", "-m", commitMsg, "--no-verify"], { cwd: projectPath });
+      if (commitResult.exitCode === 0) {
+        this.logger.info(`Auto-committed changes in ${projectPath}`);
+        const pushResult = Bun.spawnSync(["git", "push"], { cwd: projectPath });
+        if (pushResult.exitCode === 0) {
+          this.logger.info(`Auto-pushed changes in ${projectPath}`);
+        } else {
+          this.logger.warn(`Auto-push failed for ${projectPath}: ${pushResult.stderr.toString()}`);
+        }
+      }
+    } catch (error) {
+      this.logger.error(`Auto-commit failed for ${projectPath}: ${error}`);
+    }
   }
   setSessionId(groupId, sessionId) {
     let session = this.sessions.get(groupId);
@@ -6860,12 +6904,25 @@ _No collaborators yet. Use /collab add <user\\_id> to add._`);
     const existingMsgId = this.statusMessages.get(groupId);
     try {
       if (existingMsgId) {
-        await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`);
+        await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`, {
+          parse_mode: "HTML"
+        });
       } else {
-        const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`);
+        const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`, {
+          parse_mode: "HTML"
+        });
         this.statusMessages.set(groupId, msg.message_id);
       }
-    } catch {}
+    } catch {
+      try {
+        if (existingMsgId) {
+          await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`);
+        } else {
+          const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`);
+          this.statusMessages.set(groupId, msg.message_id);
+        }
+      } catch {}
+    }
   }
   async handleQuestion(groupId, question) {
     const chatId = parseInt(groupId);

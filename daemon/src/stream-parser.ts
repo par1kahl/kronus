@@ -96,20 +96,24 @@ export function formatToolStatus(toolUse: ToolUseBlock): string {
     case "Bash": {
       const cmd = (input.command as string) ?? ""
       const shortCmd = cmd.length > 60 ? cmd.slice(0, 57) + "..." : cmd
-      return `Running: \`${shortCmd}\``
+      return `Running: <code>${escapeHtml(shortCmd)}</code>`
     }
     case "Read":
-      return `Reading: \`${input.file_path}\``
+      return `Reading: <code>${escapeHtml(String(input.file_path))}</code>`
     case "Write":
-      return `Writing: \`${input.file_path}\``
+      return `Writing: <code>${escapeHtml(String(input.file_path))}</code>`
     case "Edit":
-      return `Editing: \`${input.file_path}\``
+      return `Editing: <code>${escapeHtml(String(input.file_path))}</code>`
     case "Glob":
-      return `Searching: \`${input.pattern}\``
+      return `Searching: <code>${escapeHtml(String(input.pattern))}</code>`
     case "Grep":
-      return `Searching for: \`${input.pattern}\``
+      return `Searching for: <code>${escapeHtml(String(input.pattern))}</code>`
+    case "Agent":
+      return `Spawning agent: <code>${escapeHtml(String(input.subagent_type ?? input.description ?? name))}</code>`
+    case "Skill":
+      return `Running: <code>/${escapeHtml(String(input.skill ?? ""))}</code>`
     default:
-      return `Using: ${name}`
+      return `Using: <code>${escapeHtml(name)}</code>`
   }
 }
 
@@ -120,7 +124,7 @@ export function markdownToTelegramHtml(text: string): string {
   let result = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_match, lang, code) => {
     const idx = codeBlocks.length
     const langAttr = lang ? ` class="language-${lang}"` : ""
-    codeBlocks.push(`<pre><code${langAttr}>${code.trimEnd()}</code></pre>`)
+    codeBlocks.push(`<pre><code${langAttr}>${escapeHtml(code.trimEnd())}</code></pre>`)
     return `\x00CODEBLOCK_${idx}\x00`
   })
 
@@ -135,8 +139,9 @@ export function markdownToTelegramHtml(text: string): string {
   // Step 3: Escape HTML in remaining text
   result = escapeHtml(result)
 
-  // Step 4: Headings — # Text → bold text
-  result = result.replace(/^#{1,6}\s+(.+)$/gm, "<b>$1</b>")
+  // Step 4: Headings — visual hierarchy with separator
+  result = result.replace(/^#{1,2}\s+(.+)$/gm, "\n<b>$1</b>")
+  result = result.replace(/^#{3,6}\s+(.+)$/gm, "<b>$1</b>")
 
   // Step 5: Bold — **text**
   result = result.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
@@ -150,16 +155,28 @@ export function markdownToTelegramHtml(text: string): string {
   // Step 8: Links — [text](url)
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
 
-  // Step 9: Horizontal rules
-  result = result.replace(/^---+$/gm, "—————")
+  // Step 9: Slash commands — /command → code formatted
+  result = result.replace(/(?<!\w)(\/[a-z][a-z0-9_-]*)(?!\w)/g, "<code>$1</code>")
 
-  // Step 10: Restore inline code
+  // Step 10: Bullet lists — - item or * item → bullet
+  result = result.replace(/^[\t ]*[-*]\s+(.+)$/gm, "  • $1")
+
+  // Step 11: Numbered lists — 1. item → keep number with dot
+  result = result.replace(/^[\t ]*(\d+)\.\s+(.+)$/gm, "  $1. $2")
+
+  // Step 12: Horizontal rules
+  result = result.replace(/^---+$/gm, "")
+
+  // Step 13: Clean up excessive blank lines (3+ → 2)
+  result = result.replace(/\n{3,}/g, "\n\n")
+
+  // Step 14: Restore inline code
   result = result.replace(/\x00INLINE_(\d+)\x00/g, (_match, idx) => inlineCodes[parseInt(idx)])
 
-  // Step 11: Restore code blocks
+  // Step 15: Restore code blocks
   result = result.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_match, idx) => codeBlocks[parseInt(idx)])
 
-  return result
+  return result.trim()
 }
 
 /** Escape HTML special characters */

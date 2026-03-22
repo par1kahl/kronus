@@ -996,15 +996,27 @@ export class TelegramRouter {
 
     try {
       if (existingMsgId) {
-        // Edit existing status message
-        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`)
+        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`, {
+          parse_mode: "HTML",
+        })
       } else {
-        // Send new status message
-        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`)
+        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`, {
+          parse_mode: "HTML",
+        })
         this.statusMessages.set(groupId, msg.message_id)
       }
     } catch {
-      // Status updates are best-effort
+      // Status updates are best-effort — retry without HTML
+      try {
+        if (existingMsgId) {
+          await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`)
+        } else {
+          const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`)
+          this.statusMessages.set(groupId, msg.message_id)
+        }
+      } catch {
+        // truly best-effort
+      }
     }
   }
 
