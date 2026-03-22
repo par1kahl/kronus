@@ -1,7 +1,8 @@
 import { spawn, type Subprocess } from "bun"
-import type { SessionState, QueuedMessage, ProjectConfig, BLOCKED_PATTERNS } from "./types"
+import type { SessionState, QueuedMessage } from "./types"
 import { parseStream, extractText, extractQuestion, extractToolUse, isResult, isAssistantMessage, extractSessionId, formatToolStatus, chunkText } from "./stream-parser"
 import { getProjectForGroup, getDefaults, Logger } from "./config"
+import { appendSessionHistory } from "./session-discovery"
 import { BLOCKED_PATTERNS as DANGEROUS_PATTERNS } from "./types"
 
 export interface SessionCallbacks {
@@ -143,6 +144,22 @@ export class SessionManager {
     } finally {
       session.isRunning = false
       this.processes.delete(groupId)
+
+      // v4.2: Record session to history
+      if (session.sessionId) {
+        try {
+          appendSessionHistory(groupId, {
+            sessionId: session.sessionId,
+            projectPath: session.projectPath,
+            startedAt: new Date(session.lastActivity).toISOString(),
+            endedAt: new Date().toISOString(),
+            source: "daemon",
+          })
+        } catch (error) {
+          this.logger.error(`Failed to record session history: ${error}`)
+        }
+      }
+
       this.callbacks.onSessionEnd(groupId, session.sessionId)
 
       // Process queued messages
@@ -190,14 +207,18 @@ export class SessionManager {
         if (question) {
           this.logger.info(`Question detected for ${groupId}: ${question.question}`)
           const answer = await this.callbacks.onQuestion(groupId, question)
-          // Answer will be fed back via a new --resume call
           if (answer) {
-            // Store current session ID and run a follow-up
-            const currentSessionId = session.sessionId
-            if (currentSessionId) {
-              session.isRunning = false
-              await this.runSession(groupId, answer)
-            }
+            // Queue the answer as a follow-up message — it will be processed
+            // after this session ends (the current process will exit after the
+            // tool_use event since headless mode can't receive tool results mid-stream)
+            session.messageQueue.unshift({
+              text: answer,
+              chatId: parseInt(groupId),
+              messageId: 0,
+              fromId: 0,
+              timestamp: Date.now(),
+            })
+            this.logger.info(`Queued answer for ${groupId}: ${answer}`)
           }
           continue
         }
@@ -318,39 +339,6 @@ export class SessionManager {
   /** Get session ID for a group */
   getSessionId(groupId: string): string | null {
     return this.sessions.get(groupId)?.sessionId ?? null
-  }
-
-  /** Detect running Claude processes on the system and their working directories */
-  detectRunningClaudeSessions(): Array<{ pid: number; cwd: string; args: string }> {
-    try {
-      const result = Bun.spawnSync(["ps", "aux"], { stdout: "pipe" })
-      const output = result.stdout.toString()
-      const sessions: Array<{ pid: number; cwd: string; args: string }> = []
-
-      for (const line of output.split("\n")) {
-        // Match interactive claude processes (not our daemon's -p calls)
-        if (line.includes("claude") && !line.includes("-p ") && !line.includes("grep") && !line.includes("bun run src/index")) {
-          const parts = line.trim().split(/\s+/)
-          const pid = parseInt(parts[1])
-          if (isNaN(pid)) continue
-
-          // Try to get cwd of the process
-          try {
-            const lsofResult = Bun.spawnSync(["lsof", "-p", String(pid), "-Fn"], { stdout: "pipe" })
-            const lsofOutput = lsofResult.stdout.toString()
-            const cwdMatch = lsofOutput.match(/n(\/[^\n]+)/)
-            const cwd = cwdMatch ? cwdMatch[1] : "unknown"
-            sessions.push({ pid, cwd, args: parts.slice(10).join(" ") })
-          } catch {
-            sessions.push({ pid, cwd: "unknown", args: parts.slice(10).join(" ") })
-          }
-        }
-      }
-
-      return sessions
-    } catch {
-      return []
-    }
   }
 
   /** Get status of all sessions */
