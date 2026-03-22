@@ -6,7 +6,7 @@ set -euo pipefail
 
 # ─── Constants ───────────────────────────────────────────────────────────────
 
-KRONUS_VERSION="2.0"
+KRONUS_VERSION="4.0"
 KRONUS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KRONUS_AGENTS_DIR="${KRONUS_ROOT}/.claude/agents"
 KRONUS_COMMANDS_DIR="${KRONUS_ROOT}/.claude/commands"
@@ -25,31 +25,20 @@ GLOBAL_RULES_DIR="${GLOBAL_CLAUDE_DIR}/rules"
 AGENTS=(
   planner
   team-lead
-  project-summarizer
   memory-retriever
   ai-engineer
-  test-generator
-  test-runner
   code-reviewer
   frontend-dev
   backend-infra
   security-auditor
   fuzzing-agent
   proposal-writer
-  profile-optimizer
-  seo-writer
-  meeting-notes
-  ci-commenter
-  agent-tester
 )
 
-# ─── Team Compositions ──────────────────────────────────────────────────────
+# ─── Team Names ─────────────────────────────────────────────────────────────
+# Team compositions are in .claude/teams/*.yaml — no associative arrays needed
 
-declare -A TEAMS
-TEAMS[engineering]="planner ai-engineer code-reviewer test-generator test-runner"
-TEAMS[security-review]="security-auditor fuzzing-agent test-generator code-reviewer"
-TEAMS[full-stack]="planner frontend-dev backend-infra test-generator security-auditor"
-TEAMS[business]="proposal-writer profile-optimizer seo-writer memory-retriever"
+TEAM_NAMES=(engineering security-review full-stack business)
 
 # ─── Color Logging ───────────────────────────────────────────────────────────
 
