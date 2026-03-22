@@ -31,48 +31,67 @@
 
 ## v4.2 — Frictionless Setup + Business Automation
 
-### Easy Project Registration
-- `/setup` command in any Telegram group auto-maps to a project
-- User starts a Claude session in a new project dir, types `/setup` in a group → daemon detects cwd and maps it
-- Auto-detect project path from running Claude sessions
-- Remove need for manual `kronus-init` and `/telegram:access group add`
-- One-step: create group → send `/setup` → done
+### Bot Commands for Session Control ✅ (implemented in v4.1)
+- `/mode`, `/new`, `/stop`, `/resume`, `/sessions`, `/status`, `/trust`, `/help`
+- Photo and document upload support
+- Implemented in `daemon/src/telegram-router.ts`
 
-### Telegram Bot Commands for Session Control
-- `/mode plan` / `/mode accept` / `/mode default` — switch permission mode mid-conversation
-- `/resume <session_id>` — attach daemon to an existing terminal session
-- `/sessions` — list all active terminal sessions (scan for running claude processes)
-- `/new` — start a fresh session (discard current --resume chain)
-- `/stop` — stop the current session for this group
+### Remaining v4.2 Todos
 
-### File & Screenshot Support
-- Handle Telegram photo/document uploads in the daemon
-- Download files via grammy, save to project directory
-- Pass file paths to Claude: "I uploaded screenshot.png, analyze it"
-- Support drag-and-drop of code files, logs, error screenshots
+#### Easy Project Onboarding from Existing Terminal Sessions
+**Problem:** User already has Claude sessions running in terminal for various projects. Creating Telegram groups and mapping them manually is friction.
+**Solution:**
+- `/setup` command in a new Telegram group
+- Daemon scans running `claude` processes on the system, shows their cwds
+- User picks which terminal session to connect: `/setup 1` (by index) or `/setup /path/to/project`
+- Auto-registers the group in access.json + projects.json in one step
+- If a Claude session is running in that dir, grab its session_id for `--resume`
+- Bonus: `kronus-init` also outputs a deep link or QR code to quickly add bot to a new group
 
-### Telegram Permission Grants
-- When Claude hits a permission wall in headless mode, detect the error
-- Forward to Telegram: "Claude needs permission to run: `npm install` — /allow or /deny"
-- `/allow` grants one-time permission, re-runs the command
-- `/trust <tool>` adds to the project's allowedTools permanently
+#### Full Session Management from Telegram
+**Problem:** Can't list terminal sessions, switch between them, or start specific sessions from Telegram.
+**Solution:**
+- `/sessions` shows both daemon sessions AND terminal `claude` processes (with PIDs, cwds, session IDs)
+- `/resume <session_id>` attaches to ANY Claude session (terminal or daemon)
+- `/switch <session_id>` changes which session this group talks to without starting fresh
+- `/history` shows past session IDs for this group (stored in a sessions log file)
+- Session IDs displayed as short 8-char IDs for easy copy-paste
+- Terminal sessions: daemon reads `~/.claude/projects/*/sessions/` to find session IDs by project path
 
-### Daemon Skill Support
-- Ensure /slash skills work properly in headless mode
-- Forward skill triggers (e.g., "standup", "review") correctly
-- Test all 19 skills via Telegram
-- Handle multi-turn skill chains (e.g., /test = test-gen → test-run)
-
-### Terminal ↔ Telegram Session Bridging
-- `claude --resume` in terminal shares session with Telegram group
-- Daemon detects running Claude processes and their cwds
-- `/attach` in Telegram group links to the running terminal session
-- Bidirectional: terminal output appears in Telegram, Telegram messages feed terminal
+#### Collaborator Mode (Multi-User Groups)
+**Problem:** Want to add a friend/colleague to a Telegram group for joint work. Currently, all messages go to Claude.
+**Solution:**
+- When group has >2 members (user + bot), switch to **collaborator mode** automatically
+- In collaborator mode: only messages starting with `/c` are forwarded to Claude
+- Regular messages are human-to-human chat (bot ignores them)
+- `/c analyze the auth module` → forwarded to Claude, response posted in group
+- `/c` with a reply → sends the replied message + any additional text to Claude
+- Bot shows a typing indicator while Claude is working
+- Collaborators can also use bot commands: `/mode`, `/status`, `/sessions`
+- Access control: group's `allowFrom` in access.json controls who can talk to Claude
+- New collaborator sends any /c message → bot prompts group admin to approve
+- `/collab add <user_id>` / `/collab remove <user_id>` for manual management
+- `/collab list` shows who has Claude access in this group
 
 ### Merge v4 → main
 - Verify stability after Telegram testing
 - Merge v4 branch into main
 - Tag v4.1.0 release
+
+## v4.3 — Collaborator Mode & Session Intelligence
+
+### Multi-User Group Support
+- Auto-detect collaborator mode when group has >2 members
+- `/c <message>` prefix to talk to Claude, rest is human chat
+- `/c` as reply forwards the replied message to Claude
+- `/collab add/remove/list` for access management
+- Per-user access control within groups
+
+### Session Intelligence
+- `/history` — show past session IDs for this group
+- `/switch <session_id>` — change active session without starting fresh
+- Session log file per group for audit trail
+- Auto-detect terminal session IDs from `~/.claude/projects/*/sessions/`
 
 ### Proposal Context System
 - Store past proposals, client preferences, project templates in second-brain
