@@ -101,7 +101,6 @@ export class SessionManager {
       "--verbose",
       "--allowedTools", allowedTools.join(","),
       "--permission-mode", permissionMode,
-      "--cwd", projectPath,
     ]
 
     if (session.sessionId) {
@@ -115,6 +114,7 @@ export class SessionManager {
       const proc = spawn(args, {
         stdout: "pipe",
         stderr: "pipe",
+        cwd: projectPath,
         env: { ...process.env },
       })
 

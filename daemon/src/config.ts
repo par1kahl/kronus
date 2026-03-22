@@ -144,11 +144,11 @@ export class Logger {
   private write(level: string, message: string): void {
     const timestamp = new Date().toISOString()
     const line = `[${timestamp}] [${level}] ${message}\n`
-    process.stderr.write(line)
     try {
       appendFileSync(this.logFile, line)
     } catch {
-      // Ignore write errors
+      // Fall back to stderr if file write fails
+      process.stderr.write(line)
     }
   }
 

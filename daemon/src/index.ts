@@ -104,11 +104,14 @@ async function main(): Promise<void> {
   process.on("SIGINT", () => shutdown("SIGINT"))
   process.on("SIGHUP", () => shutdown("SIGHUP"))
 
-  // Unhandled errors — log but don't crash
+  // Unhandled errors — log but don't crash. Ignore EPIPE (broken stdout pipe when backgrounded).
   process.on("unhandledRejection", (err) => {
-    logger.error(`Unhandled rejection: ${err}`)
+    const msg = String(err)
+    if (msg.includes("EPIPE")) return
+    logger.error(`Unhandled rejection: ${msg}`)
   })
   process.on("uncaughtException", (err) => {
+    if ("code" in err && err.code === "EPIPE") return
     logger.error(`Uncaught exception: ${err}`)
   })
 

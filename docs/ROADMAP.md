@@ -29,7 +29,14 @@
 - `pre-bash-check.sh` hook blocks dangerous operations as defense in depth
 - Default permissionMode is `"default"` — opt into `"acceptEdits"` per project
 
-## v4.2 — Business Automation
+## v4.2 — Frictionless Setup + Business Automation
+
+### Easy Project Registration
+- `/setup` command in any Telegram group auto-maps to a project
+- User starts a Claude session in a new project dir, types `/setup` in a group → daemon detects cwd and maps it
+- Auto-detect project path from running Claude sessions
+- Remove need for manual `kronus-init` and `/telegram:access group add`
+- One-step: create group → send `/setup` → done
 
 ### Proposal Context System
 - Store past proposals, client preferences, project templates in second-brain
