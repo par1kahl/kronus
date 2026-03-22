@@ -239,12 +239,10 @@ export class SessionManager {
       }
     }
 
-    // Send any accumulated text that wasn't part of a result event
-    if (accumulatedText && !accumulatedText.startsWith("{")) {
-      const chunks = chunkText(accumulatedText)
-      for (const chunk of chunks) {
-        await this.callbacks.onText(groupId, chunk)
-      }
+    // Only log accumulated text — don't send intermediate monologue to Telegram.
+    // The result event contains the final clean response.
+    if (accumulatedText) {
+      this.logger.debug(`Accumulated ${accumulatedText.length} chars of intermediate text for ${groupId}`)
     }
   }
 
