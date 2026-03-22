@@ -1,8 +1,33 @@
-# Par1kKronus v4.0 — Internal Architecture Reference
+# Par1kKronus v4.1 — Internal Architecture Reference
 
 ## System Architecture
 
-Par1kKronus v4.0 is a hybrid agent + skill system. Agents handle complex multi-turn work. Skills handle repeatable quick workflows. MCP servers connect external tools. Teams coordinate parallel swarms.
+Par1kKronus v4.1 is a hybrid agent + skill system with a Telegram control plane daemon. Agents handle complex multi-turn work. Skills handle repeatable quick workflows. MCP servers connect external tools. Teams coordinate parallel swarms. The daemon routes Telegram messages to per-project Claude Code sessions.
+
+## Telegram Daemon Architecture
+
+The daemon (`daemon/src/`) is a Bun/TypeScript process that:
+1. Runs a grammy bot for Telegram message handling
+2. Routes group messages to per-project Claude Code sessions
+3. Spawns Claude in headless mode: `claude -p --output-format stream-json --resume`
+4. Parses stream-json output and forwards responses to Telegram
+5. Intercepts AskUserQuestion tool calls and renders them as Telegram inline buttons
+6. Manages session lifecycle (spawn, resume, cleanup, graceful shutdown)
+
+Key files:
+- `daemon/src/index.ts` — Entry point, PID management, signal handling
+- `daemon/src/session-manager.ts` — Claude process spawning and stream processing
+- `daemon/src/telegram-router.ts` — grammy bot, access control, question handling
+- `daemon/src/stream-parser.ts` — NDJSON parser for stream-json output
+- `daemon/src/config.ts` — Config loading (projects.json, access.json, .env)
+- `daemon/src/types.ts` — Shared TypeScript types
+
+Config files:
+- `~/.claude/channels/telegram/projects.json` — group_id → project mapping
+- `~/.claude/channels/telegram/access.json` — access control (shared with plugin)
+- `~/.claude/channels/telegram/.env` — bot token
+- `~/.claude/channels/telegram/daemon.pid` — daemon PID file
+- `~/.claude/channels/telegram/logs/daemon.log` — daemon logs
 
 ## Agent Reference (10)
 

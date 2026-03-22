@@ -1,10 +1,27 @@
-# Par1kKronus v4.0 — Claude Code Operating System
+# Par1kKronus v4.1 — Claude Code Operating System
 
 ## Overview
 
 Par1kKronus is a hybrid agent + skill system for AI engineering, full-stack development, security auditing, lead generation, and business automation. It runs globally on macOS via Claude Code.
 
-**Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 9 MCP servers + 4 teams + hooks + Telegram channel.
+**Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 9 MCP servers + 4 teams + hooks + Telegram daemon.
+
+## Telegram Daemon (v4.1)
+
+Node.js/Bun daemon that turns Telegram into a full control plane:
+
+- **Multi-project routing:** Telegram groups mapped to project directories via `projects.json`
+- **Headless sessions:** `claude -p --output-format stream-json --resume` for structured I/O
+- **Interactive prompts:** AskUserQuestion MCQs forwarded as Telegram inline keyboard buttons
+- **Per-project permissions:** Each project defines its own `allowedTools` and `permissionMode`
+- **CLI management:** `kronus-daemon.sh start|stop|status|restart|logs`
+- **Project init:** `kronus-init.sh --group <id> --name <name>`
+
+### Key Paths
+- Daemon source: `daemon/src/`
+- Projects config: `~/.claude/channels/telegram/projects.json`
+- Daemon PID: `~/.claude/channels/telegram/daemon.pid`
+- Daemon logs: `~/.claude/channels/telegram/logs/daemon.log`
 
 ## Agents (10 — complex multi-turn work)
 
@@ -96,4 +113,5 @@ Par1kKronus is a hybrid agent + skill system for AI engineering, full-stack deve
 - MCP: `.claude/mcp.json`
 - Settings: `.claude/settings.json`
 - Scripts: `scripts/`
+- Daemon: `daemon/`
 - Docs: `docs/`

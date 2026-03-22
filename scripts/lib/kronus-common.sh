@@ -6,7 +6,7 @@ set -euo pipefail
 
 # ─── Constants ───────────────────────────────────────────────────────────────
 
-KRONUS_VERSION="4.0"
+KRONUS_VERSION="4.1"
 KRONUS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KRONUS_AGENTS_DIR="${KRONUS_ROOT}/.claude/agents"
 KRONUS_COMMANDS_DIR="${KRONUS_ROOT}/.claude/commands"

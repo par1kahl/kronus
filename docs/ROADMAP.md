@@ -6,34 +6,28 @@
 - Global install with second-brain PARA structure
 - Directive skill instructions that execute instead of describe
 
-## v4.1 — Telegram as Full Control Plane
+## v4.1 — Telegram as Full Control Plane ✅
 
-### Multi-Project Routing via Group Chats
-**Problem:** All messages go to one bot = one chat. Multiple projects = mess.
-**Solution:** One bot, multiple Telegram groups, each mapped to a project.
+### Multi-Project Routing via Group Chats ✅
+- Node.js/Bun daemon (`daemon/`) manages per-project Claude Code sessions
+- Telegram groups mapped to project directories via `~/.claude/channels/telegram/projects.json`
+- `kronus-init.sh` registers projects with `--group <id>`
+- `kronus-daemon.sh` manages daemon lifecycle (start/stop/status/logs)
+- Session continuity via `claude -p --resume $session_id --output-format stream-json`
 
-- Create Telegram groups per project ("Kronus", "ClientX", "Personal")
-- Add @kronus_par1k_bot to each group
-- Build routing layer: group_id → project directory → Claude session
-- Bot detects which group a message came from, routes to correct terminal
-- Project mapping stored in `~/.claude/channels/telegram/projects.json`
-- Auto-create group when running `kronus init` in a new project
+### Interactive Prompts via Telegram ✅
+- Claude's AskUserQuestion prompts forwarded to Telegram as inline keyboard buttons
+- MCQ questions rendered with A/B/C/D buttons
+- Yes/No questions rendered with two buttons
+- Free-text questions sent as regular messages
+- 2-minute timeout with automatic fallback
+- Replaced PTY parsing approach with headless stream-json (more reliable)
 
-### Telegram-Based Permission Approvals
-**Problem:** Claude Code permission prompts only appear on laptop terminal. Can't approve from phone.
-**Solution:** Hook that forwards permission requests to Telegram.
-
-- Build `PermissionRequest` hook that intercepts approval prompts
-- Send to Telegram: "Claude wants to run: `npm test` — Reply Y or N"
-- User replies Y/N from Telegram
-- Hook forwards response back to Claude session
-- Fallback: if no response in 30s, fall through to terminal prompt
-- Pre-approve safe commands globally to minimize prompts
-
-### Reduce Approval Friction (immediate)
-- Expand global `permissions.allow` list for common safe commands
-- Set `defaultMode: "acceptEdits"` for trusted projects
-- Only block truly dangerous operations (rm -rf, force push, sudo)
+### Reduce Approval Friction ✅
+- Expanded `permissions.allow` with 30+ safe command patterns
+- Per-project permission profiles in `projects.json` (allowedTools, permissionMode)
+- `pre-bash-check.sh` hook blocks dangerous operations as defense in depth
+- Default permissionMode is `"default"` — opt into `"acceptEdits"` per project
 
 ## v4.2 — Business Automation
 
