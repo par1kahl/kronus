@@ -38,11 +38,36 @@
 - Remove need for manual `kronus-init` and `/telegram:access group add`
 - One-step: create group → send `/setup` → done
 
+### Telegram Bot Commands for Session Control
+- `/mode plan` / `/mode accept` / `/mode default` — switch permission mode mid-conversation
+- `/resume <session_id>` — attach daemon to an existing terminal session
+- `/sessions` — list all active terminal sessions (scan for running claude processes)
+- `/new` — start a fresh session (discard current --resume chain)
+- `/stop` — stop the current session for this group
+
+### File & Screenshot Support
+- Handle Telegram photo/document uploads in the daemon
+- Download files via grammy, save to project directory
+- Pass file paths to Claude: "I uploaded screenshot.png, analyze it"
+- Support drag-and-drop of code files, logs, error screenshots
+
+### Telegram Permission Grants
+- When Claude hits a permission wall in headless mode, detect the error
+- Forward to Telegram: "Claude needs permission to run: `npm install` — /allow or /deny"
+- `/allow` grants one-time permission, re-runs the command
+- `/trust <tool>` adds to the project's allowedTools permanently
+
 ### Daemon Skill Support
 - Ensure /slash skills work properly in headless mode
 - Forward skill triggers (e.g., "standup", "review") correctly
 - Test all 19 skills via Telegram
 - Handle multi-turn skill chains (e.g., /test = test-gen → test-run)
+
+### Terminal ↔ Telegram Session Bridging
+- `claude --resume` in terminal shares session with Telegram group
+- Daemon detects running Claude processes and their cwds
+- `/attach` in Telegram group links to the running terminal session
+- Bidirectional: terminal output appears in Telegram, Telegram messages feed terminal
 
 ### Merge v4 → main
 - Verify stability after Telegram testing
