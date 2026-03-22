@@ -6,23 +6,25 @@ context: fork
 allowed-tools: Read, Bash, Glob, Grep
 ---
 
-# Standup Generator
+Do the following right now:
 
-Generate standup update from `$ARGUMENTS` (defaults to yesterday's work).
+1. Run `git log --since="yesterday" --oneline --no-merges` to get yesterday's commits
+2. Run `git status --short` to see uncommitted work
+3. Run `git branch --list` to see active branches
 
-## Format
+Then output a standup update in this exact format:
 
 ```
-Yesterday:
-- [completed work from git log --since="yesterday"]
+## Yesterday
+- [bullet points from git log, grouped by purpose]
 
-Today:
-- [planned work from open branches, TODOs, open PRs]
+## Today
+- [planned work based on open branches, uncommitted changes, patterns]
 
-Blockers:
-- [any detected issues, or "None"]
+## Blockers
+- [any issues detected, or "None"]
 ```
 
-## Output
+Also provide a **one-liner version** at the end for quick pasting into Slack/chat.
 
-Both a detailed version (2-3 bullets per section) and a one-liner version for quick pasting. Bash restricted to git commands only.
+Keep it concise. 2-3 bullets per section max. If $ARGUMENTS specifies a path, cd there first.

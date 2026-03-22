@@ -6,18 +6,22 @@ context: fork
 allowed-tools: Read, Glob, Grep
 ---
 
-# Quick Review
+Review the following code right now and report issues:
 
-Review `$ARGUMENTS` (file path or "recent changes") for issues.
+**Target:** $ARGUMENTS (file path or "recent changes")
 
-## Check Categories
+Read the target file(s) and check for:
 
-1. **Bugs** — Logic errors, off-by-one, null access, race conditions
-2. **Security** — Injection, XSS, hardcoded secrets, insecure crypto
-3. **Performance** — N+1 queries, unnecessary loops, missing indexes
-4. **Style** — Naming, complexity, dead code, missing error handling
-5. **Types** — Any usage, missing type guards, unsafe casts
+1. **Bugs** — Logic errors, off-by-one, null/undefined access, race conditions
+2. **Security** — Injection, XSS, hardcoded secrets, insecure crypto, path traversal
+3. **Performance** — N+1 queries, unnecessary loops, missing indexes, memory leaks
+4. **Style** — Naming issues, dead code, missing error handling, complexity
+5. **Types** — `any` usage, missing type guards, unsafe casts
 
-## Output
+Output findings as:
 
-Findings with severity (critical/high/medium/low), file:line references, and specific fix suggestions. If clean, say so briefly. This is a quick check — keep concise.
+| Severity | Line | Issue | Fix |
+|----------|------|-------|-----|
+| critical/high/medium/low | file:line | description | suggested fix |
+
+If the code looks clean, say so briefly. Keep this concise — it's a quick check, not a full audit.

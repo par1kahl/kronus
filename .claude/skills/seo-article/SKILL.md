@@ -6,29 +6,25 @@ context: fork
 allowed-tools: Read, Write, Glob, Grep, WebSearch
 ---
 
-# SEO Article Writer
+Write an SEO-optimized article right now:
 
-Write an SEO-optimized article about `$ARGUMENTS` (topic + target keywords).
+**Topic and keywords:** $ARGUMENTS
 
-## Structure
+Steps:
+1. Define primary keyword and 3-5 secondary keywords
+2. Write the full article (1500-2500 words) with this structure:
+   - **Title (H1):** Include primary keyword, under 60 chars
+   - **Meta description:** 150-155 chars with keyword and benefit
+   - **Intro:** Hook with surprising stat or contrarian take
+   - **H2/H3 sections:** Logical flow, keyword-rich headings
+   - **Code examples** where relevant
+   - **Conclusion:** Key takeaways + CTA
+3. Follow SEO rules: keyword density 1-1.5%, short paragraphs, bullet points, internal/external link suggestions
 
-1. **Title (H1)** — Include primary keyword, under 60 chars
-2. **Meta description** — 150-155 chars, keyword + benefit + CTA
-3. **Intro** — Hook with a surprising stat or contrarian take, state what reader will learn
-4. **H2/H3 Sections** — Logical flow, keyword-rich headings
-5. **Code examples** — Where relevant, with syntax highlighting
-6. **Conclusion** — Key takeaways + CTA
-
-## SEO Rules
-
-- 1500-2500 words for long-form
-- Keyword density 1-1.5% (natural, no stuffing)
-- H2/H3 hierarchy — never skip heading levels
-- Short paragraphs (2-3 sentences max)
-- Bullet points and numbered lists for scannability
-- Internal/external link suggestions (3-5 each)
-- Target featured snippets with definition lists, tables, or step-by-step lists
-
-## Output
-
-Full article in markdown + meta title + meta description + slug + keyword list + SEO metrics (word count, keyword density, heading count).
+Output the full article in markdown, followed by:
+- Meta title
+- Meta description
+- URL slug
+- Target keywords
+- Word count
+- Heading count

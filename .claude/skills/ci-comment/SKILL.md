@@ -6,14 +6,13 @@ context: fork
 allowed-tools: Read, Write, Glob
 ---
 
-# CI Commenter
+Parse the following CI output and generate a PR comment right now:
 
-Parse CI output from `$ARGUMENTS` and generate a formatted PR comment.
+**CI Output:** $ARGUMENTS
 
-## Output Format (Markdown)
+Generate a markdown PR comment with:
 
-```markdown
-## [STATUS ICON] CI [Passed/Failed]
+## [Pass/Fail Icon] CI [Passed/Failed]
 
 ### Test Results
 | Status | Count | Duration |
@@ -23,9 +22,7 @@ Parse CI output from `$ARGUMENTS` and generate a formatted PR comment.
 | Skipped | Z | - |
 
 ### Failed Tests (if any)
-1. **file:line** — `test name`
-   Error: message
-   **Fix:** suggestion
+For each failure: file:line, test name, error message, and suggested fix.
 
 ### Code Coverage
 | Current | Previous | Delta |
@@ -33,8 +30,6 @@ Parse CI output from `$ARGUMENTS` and generate a formatted PR comment.
 | X% | Y% | +/-Z% |
 
 ### Summary
-- Actionable bullet points
-- What to fix before merge
-```
+Actionable bullet points: what to fix before merge.
 
-Use collapsible `<details>` for verbose output. End with actionable summary. Include suggested fixes for every failure.
+Use `<details>` for verbose output. Keep the main view scannable.

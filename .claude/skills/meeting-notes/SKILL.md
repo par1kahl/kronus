@@ -6,26 +6,30 @@ context: fork
 allowed-tools: Read, Write
 ---
 
-# Meeting Notes Processor
+Process the following meeting transcript right now and extract structured notes:
 
-Process `$ARGUMENTS` (meeting transcript or notes).
+**Transcript:** $ARGUMENTS
 
-## Extract
+Extract and output:
 
-1. **Key Decisions** — What was decided + why (rationale)
-2. **Action Items** — Task + owner + deadline + priority (high/medium/low)
-3. **Blockers** — What's blocking progress + who's affected + resolution needed
-4. **Open Questions** — Unanswered items for follow-up
-5. **Next Steps** — Immediate actions (24-48 hours)
+## Summary
+2-4 sentence overview of what was discussed and decided.
 
-## Rules
+## Key Decisions
+- [ ] Decision: [what] — Rationale: [why]
 
-- Convert relative dates to absolute (e.g., "Friday" → 2026-03-27)
-- Flag action items missing owners or deadlines
-- Summary must be 2-4 sentences max
-- Prioritize: decisions > action items > discussion points
-- Include participant names where mentioned
+## Action Items
+- [ ] **[Owner]**: [task] — Due: [date] — Priority: [high/medium/low]
 
-## Output
+(Convert relative dates to absolute, e.g. "Friday" → actual date. Flag items missing owners or deadlines with "NEEDS OWNER" or "NEEDS DEADLINE".)
 
-Structured markdown with clear sections. Action items as checkboxes. Ready to paste into Slack/Notion.
+## Blockers
+- [what's blocking] → [who's affected] → [resolution needed]
+
+## Open Questions
+- [unanswered items for follow-up]
+
+## Next Steps
+- [immediate actions, 24-48 hours]
+
+Output as markdown ready to paste into Slack or Notion.

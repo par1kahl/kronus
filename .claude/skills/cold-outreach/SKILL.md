@@ -6,32 +6,20 @@ context: fork
 allowed-tools: Read, Write, Glob, Grep
 ---
 
-# Cold Outreach Generator
+Draft personalized outreach messages right now for:
 
-Draft personalized outreach for `$ARGUMENTS` (prospect name, company, role, context).
+**Prospect:** $ARGUMENTS (name, company, role, any context)
 
-## Process
+Generate three things:
 
-1. Analyze prospect info and identify their likely pain points
-2. Connect their need to Parik's expertise
-3. Draft two versions: email and LinkedIn DM
+## 1. Email Version (under 150 words)
+- **Subject line:** Specific, curiosity-driven, no spam triggers
+- **Body:** Open with specific insight about their business → identify a pain point → concrete value prop → CTA ("15-min call this week?")
 
-## Email Version (under 150 words)
+## 2. LinkedIn DM Version (under 300 characters)
+Shorter, more casual, still personalized. One clear ask.
 
-- **Subject line**: Specific, curiosity-driven, no spam triggers
-- **Opening**: Specific insight about their business (not "I saw your profile")
-- **Pain point**: One sentence identifying a problem you can solve
-- **Value prop**: Concrete, specific to them
-- **CTA**: Low friction — "15-min call this week?" not "buy my services"
+## 3. Follow-Up Template (for no-reply after 3-5 days)
+Short, adds new value (share an article, case study, or insight). Never just "checking in."
 
-## LinkedIn DM Version (under 300 characters)
-
-Shorter, more casual, still personalized.
-
-## Follow-Up Template
-
-For no-reply after 3-5 days. Short, adds new value (article, case study, insight), not just "checking in".
-
-## Tone
-
-Peer-to-peer. Conversational. Not salesy, not formal. You're an engineer reaching out to another professional.
+Tone: peer-to-peer, conversational. You're an engineer reaching out to a professional, not a salesperson pitching.

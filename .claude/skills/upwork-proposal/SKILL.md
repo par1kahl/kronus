@@ -6,32 +6,29 @@ context: fork
 allowed-tools: Read, Write, WebFetch, Glob, Grep
 ---
 
-# Upwork Proposal Generator
+Read the following job posting and write a tailored Upwork cover letter right now:
 
-Generate a tailored cover letter for `$ARGUMENTS` (job posting text or URL).
+**Job posting:** $ARGUMENTS
 
-## Process
+Steps:
+1. Identify the client's core pain point and what they actually need
+2. Match against Parik's expertise (AI/RAG, LLM apps, full-stack, agents, prompt engineering)
+3. Write the cover letter following this structure:
 
-1. Analyze the job posting: client pain points, technical requirements, budget, timeline
-2. Match against Parik's expertise (AI/RAG, full-stack, agents, prompt engineering)
-3. Draft a cover letter following the structure below
+**Structure (keep under 2000 characters total):**
 
-## Structure (under 2000 characters)
+**Hook** (2 lines) — Lead with a relevant result or insight showing you understand their problem. Never start with "I'm excited to..." or "Dear hiring manager".
 
-1. **Hook** (2 lines) — Lead with a relevant result or insight that shows you understand their problem
-2. **Understanding** (2-3 lines) — Demonstrate you read and understood their specific needs
-3. **Approach** (3-4 lines) — Brief technical approach without over-explaining
-4. **Proof** (2-3 lines) — Reference relevant past work with metrics
-5. **CTA** (1-2 lines) — Clear next step, low friction
+**Understanding** (2-3 lines) — Show you read and understood their specific needs. Reference their tech stack if mentioned.
 
-## Rules
+**Approach** (3-4 lines) — Brief technical approach. Don't over-explain.
 
-- Never start with "I'm excited to..." or "Dear hiring manager"
-- Be specific to THIS job — no generic templates
-- Mention their specific tech stack if they listed one
-- Include a question to start conversation
-- Confident but not arrogant. Peer-to-peer, not vendor-to-client.
+**Proof** (2-3 lines) — Reference relevant past work with specific metrics.
 
-## Output
+**CTA** (1-2 lines) — Clear next step. Include a question to start conversation.
 
-Plain text cover letter ready to paste, plus 2-3 suggested questions to ask the client.
+Tone: professional, confident, concise. Peer-to-peer, not vendor-to-client.
+
+After the cover letter, list **2-3 questions** to ask the client.
+
+Output the cover letter as plain text ready to paste into Upwork.

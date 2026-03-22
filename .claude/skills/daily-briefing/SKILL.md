@@ -6,29 +6,24 @@ context: fork
 allowed-tools: Read, Bash, Glob, Grep
 ---
 
-# Daily Briefing
+Do the following right now:
 
-Generate a morning briefing for `$ARGUMENTS` (project path, defaults to current directory).
+1. Run `git log --since="24 hours ago" --oneline --stat --no-merges` to get recent commits
+2. Run `git status --short` to see uncommitted work
+3. Run `git branch -a` to see all branches
+4. Run `gh pr list --state open 2>/dev/null` to check open PRs (skip if gh not available)
 
-## Data Sources
+Then output a morning briefing in this format:
 
-Run these (Bash restricted to git/gh commands only):
-- `git log --since="24 hours ago" --oneline --stat`
-- `git branch -a` (active branches)
-- `git status` (uncommitted work)
-- `gh pr list --state open` (if gh CLI available)
-
-## Output Format
-
-```markdown
-# Briefing — [Date]
+```
+# Briefing — [today's date]
 
 ## Yesterday
 - [commits from last 24h, grouped by purpose]
 
 ## Open Work
 - [branches with uncommitted changes]
-- [open PRs]
+- [open PRs if any]
 
 ## Today's Priorities
 1. [suggested based on recent patterns]
@@ -36,7 +31,7 @@ Run these (Bash restricted to git/gh commands only):
 3. [open PRs needing review]
 
 ## Blockers
-- [any detected issues]
+- [any detected issues, or "None"]
 ```
 
-Keep concise — scannable in 30 seconds.
+Keep it scannable — someone should read this in 30 seconds. If $ARGUMENTS specifies a path, use that directory.

@@ -7,22 +7,21 @@ allowed-tools: Read, Write, Bash, Glob, Grep
 agent: security-auditor
 ---
 
-# Security Audit Pipeline
+Run a comprehensive security audit right now on:
 
-Comprehensive security audit of `$ARGUMENTS` (path or "full codebase").
+**Target:** $ARGUMENTS (path or defaults to full codebase)
 
-## Pipeline
-
-1. **SAST Scan** — Search for vulnerability patterns: SQL injection, XSS, command injection, path traversal, insecure deserialization, SSRF
-2. **Dependency Audit** — Run `npm audit` / `pip audit` / `cargo audit`, categorize findings by severity
+Pipeline:
+1. **SAST Scan** — Search for: SQL injection, XSS, command injection, path traversal, insecure deserialization, SSRF patterns
+2. **Dependency Audit** — Run `npm audit` / `pip audit` / `cargo audit`, categorize by severity
 3. **Secret Detection** — Grep for hardcoded credentials, API keys, tokens, private keys
-4. **Config Review** — Check for insecure headers, missing CSRF, weak auth, exposed debug endpoints
-5. **Report** — Consolidated findings with severity, file:line, and remediation
+4. **Config Review** — Check for missing security headers, CSRF, weak auth, exposed debug endpoints
 
-## Bash Restrictions
+Bash restricted to: `npm audit`, `pip audit`, `cargo audit`, read-only git commands
 
-Only: `npm audit`, `pip audit`, `cargo audit`, `govulncheck`, `git log`, read-only operations
+Output a consolidated report:
 
-## Output
+| Severity | Category | File:Line | Issue | Remediation |
+|----------|----------|-----------|-------|-------------|
 
-Findings table with severity (critical/high/medium/low), affected file:line, description, and remediation steps. Executive summary with risk score.
+End with executive summary and risk score (critical/high/medium/low overall).

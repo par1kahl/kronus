@@ -6,17 +6,15 @@ context: fork
 allowed-tools: Read, Bash, Glob, Grep
 ---
 
-# Project Summarizer
+Do the following right now:
 
-Summarize recent activity for `$ARGUMENTS` (time range like "today", "this week", or project path).
+1. Run `git log --since="7 days ago" --oneline --stat --no-merges` (or use $ARGUMENTS as time range if provided, e.g. "today", "this week")
+2. Run `git status --short`
 
-## Process
+Then output:
 
-1. Run `git log` for the specified time range with `--stat`
-2. Compress into 2-4 sentences covering: what changed, why, impact level
-3. List key files changed
-4. Extract TODOs from recent commit messages
+1. A **2-4 sentence summary** covering: what changed, why (from commit messages), and impact level (high/medium/low)
+2. A **key changes list** with the most important files modified
+3. Any **action items** or TODOs found in commit messages
 
-## Output
-
-2-4 sentence summary + key changes list + action items. Focus on WHAT and WHY, not HOW. Bash restricted to git commands only.
+Focus on WHAT and WHY, not HOW. Be concise.

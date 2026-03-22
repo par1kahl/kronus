@@ -6,26 +6,20 @@ context: fork
 allowed-tools: Read, Glob, Grep
 ---
 
-# Secret Scanner
+Do the following right now:
 
-Scan `$ARGUMENTS` (path, defaults to current directory) for hardcoded secrets.
+1. Search for API key patterns: `AKIA`, `sk-`, `pk_`, `ghp_`, `xoxb-`, `Bearer`
+2. Search for credential assignments: `password`, `passwd`, `secret`, `token`, `api_key` followed by `=` or `:`
+3. Search for connection strings with embedded credentials: `postgresql://`, `mongodb://`, `redis://` containing `@`
+4. Search for private keys: `BEGIN RSA PRIVATE KEY`, `BEGIN OPENSSH PRIVATE KEY`
+5. Search for AWS credentials: `aws_access_key_id`, `aws_secret_access_key`
+6. Check if `.env` files exist and whether `.gitignore` includes `.env`, `*.pem`, `*.key`
 
-## Patterns to Detect
+Scan $ARGUMENTS path (defaults to current directory). Skip `node_modules/`, `.git/`, `vendor/`, `__pycache__/`, and backup files.
 
-- API keys: `AKIA*`, `sk-*`, `pk_*`, `ghp_*`, `xoxb-*`
-- Tokens: `Bearer`, `token =`, `api_key =`, `secret =`
-- Passwords: `password`, `passwd`, `pwd` in assignments
-- Connection strings: `postgresql://`, `mongodb://`, `redis://` with credentials
-- Private keys: `-----BEGIN RSA PRIVATE KEY-----`
-- AWS: `aws_access_key_id`, `aws_secret_access_key`
-- JWT: long base64 strings in code
+Output findings as:
 
-## Also Check
+| Severity | File:Line | Pattern | Remediation |
+|----------|-----------|---------|-------------|
 
-- `.env` files committed to git (should be in .gitignore)
-- `.gitignore` includes `.env`, `*.pem`, `*.key`, `credentials*`
-- Config files with inline credentials
-
-## Output
-
-Findings with file:line, severity, and remediation (move to env var, add to .gitignore). Filter obvious false positives (test fixtures, documentation examples).
+Filter obvious false positives (test fixtures, documentation, example configs with placeholder values). If nothing found, say "No secrets detected" with what was scanned.

@@ -6,25 +6,29 @@ context: fork
 allowed-tools: Read, Write, Glob, Grep
 ---
 
-# Case Study Writer
+Write a client case study right now from:
 
-Write a case study from `$ARGUMENTS` (project notes, outcomes, tech used).
+**Project info:** $ARGUMENTS (notes, outcomes, tech used)
 
-## Structure (500-800 words)
+Structure (500-800 words):
 
-1. **Challenge** — Client's problem + context + why it matters
-2. **Solution** — Technical approach, architecture decisions, key innovations
-3. **Results** — Specific metrics (before/after), business outcomes
-4. **Tech Stack** — Technologies and tools used
-5. **Testimonial** — Placeholder for client quote
+## Challenge
+What was the client's problem? Why did it matter? What was the impact of not solving it?
 
-## Rules
+## Solution
+Technical approach, architecture decisions, key innovations. Keep accessible to non-technical readers.
 
-- Lead with business outcomes, support with technical depth
-- Use specific numbers everywhere ("reduced by 60%", not "significantly improved")
-- Keep technical details accessible to non-technical stakeholders
-- Include a brief architecture diagram description if applicable
+## Results
+Specific metrics — before/after numbers. Business outcomes, not just technical achievements.
 
-## Output
+## Tech Stack
+Technologies and tools used (bullet list).
 
-Full case study (500-800 words) + a 2-3 sentence portfolio summary for Upwork/LinkedIn use.
+## Testimonial
+[Placeholder for client quote]
+
+---
+
+After the full case study, also provide a **2-3 sentence portfolio summary** for Upwork/LinkedIn use.
+
+Use specific numbers everywhere. "Reduced by 60%" not "significantly improved."

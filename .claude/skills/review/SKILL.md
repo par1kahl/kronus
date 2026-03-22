@@ -7,22 +7,17 @@ allowed-tools: Read, Write, Bash, Glob, Grep
 agent: code-reviewer
 ---
 
-# Code Review Pipeline
+Run a code review right now on:
 
-Review `$ARGUMENTS` (PR number, branch, file, or "recent changes").
+**Target:** $ARGUMENTS (PR number, branch, file, or "recent changes")
 
-## Process
-
-1. Get the diff (`git diff` for branches, `gh pr diff` for PRs)
-2. Analyze for: bugs, security issues (OWASP), performance, maintainability, test coverage gaps
-3. If changes touch auth/crypto/payments, flag for security review
+Steps:
+1. Get the diff: `git diff` for branches/files, `gh pr diff` for PRs
+2. Analyze for: bugs, security issues (OWASP), performance problems, maintainability, test coverage gaps
+3. If changes touch auth/crypto/payments, flag as security-sensitive
 4. Provide actionable feedback with severity and file:line references
-5. Verdict: approve, request changes, or flag for deeper review
+5. Give verdict: approve, request changes, or flag for deeper review
 
-## Bash Restrictions
+Bash restricted to: `git diff`, `git log`, `git show`, `gh pr diff`, `gh pr view`
 
-Only: `git diff`, `git log`, `git show`, `gh pr diff`, `gh pr view`
-
-## Output
-
-Findings categorized by severity (critical/high/medium/low) with specific file:line references and fix suggestions. Overall verdict with summary.
+Output findings categorized by severity (critical/high/medium/low) with file:line and fix suggestions.

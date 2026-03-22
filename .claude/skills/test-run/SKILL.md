@@ -6,32 +6,19 @@ context: fork
 allowed-tools: Read, Write, Bash, Glob, Grep
 ---
 
-# Test Runner
+Execute tests and triage results right now:
 
-Execute tests for `$ARGUMENTS` (test path or command) and triage results.
+**Target:** $ARGUMENTS (test path or command, defaults to full suite)
 
-## Process
-
+Steps:
 1. Detect test runner from project config
-2. Execute tests with coverage enabled
-3. Parse output for pass/fail counts, failures, and coverage
-4. For each failure: provide root-cause analysis, specific fix with file:line, severity rating
+2. Run tests with coverage: `npm test -- --coverage`, `pytest --cov`, `go test -cover ./...`, etc.
+3. Parse output for pass/fail counts and coverage
+4. For each failure: root-cause analysis, specific fix with file:line, severity (high/medium/low)
 
-## Supported Runners
+Bash restrictions — ONLY these commands:
+- Test runners: `npm test`, `npx vitest`, `npx jest`, `pytest`, `go test`, `cargo test`, `forge test`
+- Coverage flags: `--coverage`, `--cov`, `-cover`
+- FORBIDDEN: `rm`, `mv`, `curl`, `wget`, `npm install`, `pip install`
 
-- **JS/TS:** `npm test`, `npx vitest run`, `npx jest`
-- **Python:** `pytest`, `python -m pytest --cov`
-- **Go:** `go test ./... -cover`
-- **Rust:** `cargo test`
-- **Solidity:** `forge test`
-
-## Bash Restrictions
-
-Only allowed commands:
-- Test runners with flags (coverage, verbose, filter)
-- Reading test output files
-- FORBIDDEN: `rm`, `mv`, `curl`, `wget`, `npm install`, `pip install`, code modification
-
-## Output
-
-Report: total/passed/failed/skipped, coverage %, failure details with root-cause and fix suggestions, coverage gaps. Warn if coverage below 80%.
+Output: total/passed/failed/skipped, coverage %, failure details with fixes, coverage gaps. Warn if below 80%.

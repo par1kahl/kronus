@@ -6,40 +6,41 @@ context: fork
 allowed-tools: Read, Write
 ---
 
-# Invoice Generator
+Generate a professional invoice right now from the following info:
 
-Generate a professional invoice from `$ARGUMENTS` (client, project, line items, hours/amounts).
+**Input:** $ARGUMENTS (client name, project, line items with hours/rates or fixed amounts)
 
-## Required Info
-
-- Client name and details
-- Project name
-- Line items (description + hours x rate, or fixed amounts)
-- Payment terms (default: Net 15)
-
-## Output Format (Markdown)
+Output this invoice in markdown:
 
 ```
-INVOICE
-Invoice #: INV-YYYYMMDD-001
-Date: [today]
-Due: [today + payment terms]
+# INVOICE
 
-From: Parik Ahlawat
-[business details from memory if available]
+**Invoice #:** INV-[YYYYMMDD]-001
+**Date:** [today]
+**Due:** [today + 15 days]
 
-To: [client details]
+---
+
+**From:** Parik Ahlawat
+**To:** [client name and details from input]
+
+---
 
 | Description | Hours | Rate | Amount |
 |-------------|-------|------|--------|
-| [item] | [hrs] | [rate] | [total] |
+| [line item] | [hrs] | [rate] | [total] |
+| ... | ... | ... | ... |
 
-Subtotal: $X
-Tax: $0 (unless specified)
-TOTAL: $X
+---
 
-Payment: Bank transfer or Wise
-Terms: Net 15
+**Subtotal:** $X
+**Tax:** $0 (unless specified)
+**TOTAL:** $X
+
+---
+
+**Payment:** Bank transfer or Wise
+**Terms:** Net 15
 ```
 
-Auto-generates invoice number from date. Ready for PDF conversion.
+If any required info is missing (client name, line items), ask for it. Auto-generate the invoice number from today's date.

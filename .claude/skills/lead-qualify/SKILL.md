@@ -6,26 +6,29 @@ context: fork
 allowed-tools: Read, Write
 ---
 
-# Lead Qualifier
+Analyze the following lead and score it right now:
 
-Score and qualify `$ARGUMENTS` (job posting, email, message, or lead description).
+**Lead info:** $ARGUMENTS
 
-## Scoring Criteria (1-10 each)
+Score on these 5 criteria (1-10 each):
 
-| Criteria | Weight | What to assess |
-|----------|--------|----------------|
-| Technical fit | 30% | AI/RAG/full-stack alignment, tech stack match |
-| Budget | 25% | Realistic budget for scope, hourly rate fit |
-| Client quality | 20% | Clear communication, realistic expectations, hire history |
-| Timeline | 15% | Feasible delivery window, not rushed |
-| Growth potential | 10% | Repeat work, referrals, portfolio-worthy |
+| Criteria | Weight | Score | Reasoning |
+|----------|--------|-------|-----------|
+| Technical fit (AI/RAG/full-stack match) | 30% | ? | |
+| Budget (realistic for scope) | 25% | ? | |
+| Client quality (communication, clarity, hire history) | 20% | ? | |
+| Timeline (feasible delivery) | 15% | ? | |
+| Growth potential (repeat work, referrals, portfolio) | 10% | ? | |
 
-## Verdict
+**Overall:** weighted average
 
-- **Hot** (8+): Apply immediately, high priority
-- **Warm** (6-7.9): Worth pursuing, standard priority
-- **Cold** (below 6): Skip or low-effort response
+**Verdict:**
+- Hot (8+): Apply immediately
+- Warm (6-7.9): Worth pursuing
+- Cold (below 6): Skip or low-effort
 
-## Output
-
-Score breakdown, overall verdict, recommended response approach, key questions to ask, estimated effort, and any red flags.
+Then provide:
+- Recommended response approach
+- Key questions to ask the client
+- Red flags (if any)
+- Estimated effort to complete the work

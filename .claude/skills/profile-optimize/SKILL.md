@@ -6,28 +6,23 @@ context: fork
 allowed-tools: Read, Write, Glob, Grep
 ---
 
-# Profile Optimizer
+Optimize the profile right now:
 
-Optimize profile for `$ARGUMENTS` (platform: linkedin/upwork/github, section: headline/summary/all).
+**Input:** $ARGUMENTS (platform: linkedin/upwork/github, and section: headline/summary/all, plus current content if provided)
 
-## LinkedIn
+For **LinkedIn:**
+- Headline (120 chars): seniority + specialty + value prop + 2-3 keywords
+- Summary: Hook (first 2 visible lines) → Expertise → Proof (metrics) → CTA
+- Experience bullets: start with numbers and achievements
 
-- **Headline** (120 chars): Seniority + specialty + value prop + 2-3 keywords
-- **Summary**: Hook (first 2 lines visible) → Expertise → Proof (metrics) → CTA
-- **Experience**: Achievement-focused bullets starting with numbers
+For **Upwork:**
+- Title: client-focused, keyword-rich
+- Overview: Hook → Differentiation → Services → Proof → CTA (under 2000 chars)
+- Portfolio descriptions with before/after metrics
 
-## Upwork
+For **GitHub:**
+- Bio: specialty + what you build
+- Profile README suggestions
+- Repo descriptions: keyword-optimized
 
-- **Title**: Client-focused, keyword-rich
-- **Overview**: Hook → Differentiation → Services → Proof → CTA
-- **Portfolio**: Before/after metrics for each project
-
-## GitHub
-
-- **Bio**: Specialty + what you build + link
-- **Profile README**: Pinned projects, tech stack badges, current focus
-- **Repo descriptions**: Keyword-optimized, clear value
-
-## Output
-
-Before/after comparison, keyword strategy, platform-specific recommendations. Always include improvement rationale and 2 alternative options for headlines.
+Output: before/after comparison (if current content provided), 2 alternative headline options, keyword strategy, and platform-specific recommendations.

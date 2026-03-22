@@ -6,22 +6,16 @@ context: fork
 allowed-tools: Read, Write, Bash, Glob, Grep
 ---
 
-# Test Pipeline
+Run the full test pipeline right now for:
 
-Full test pipeline for `$ARGUMENTS` (file path or module).
+**Target:** $ARGUMENTS (file path or module)
 
-## Steps
+Steps:
+1. Read and analyze the target code
+2. Generate comprehensive tests (unit + integration). AAA pattern, descriptive names, edge cases, error paths.
+3. Write test files to the appropriate location
+4. Execute the tests with coverage enabled
+5. For any failures: root-cause analysis with file:line and suggested fix
+6. Report coverage — target 80%+
 
-1. **Analyze** — Read target code, understand exports and functions
-2. **Generate** — Write comprehensive tests (unit + integration). AAA pattern, descriptive names, edge cases, error paths
-3. **Execute** — Run the generated tests with coverage
-4. **Triage** — For failures: root-cause analysis, specific fixes with file:line, severity rating
-5. **Report** — Coverage summary, gap analysis
-
-## Target
-
-80%+ coverage. 95%+ for auth/payments/data paths.
-
-## Bash Restrictions
-
-Only test runners: `npm test`, `npx vitest`, `pytest`, `go test`, `cargo test`, `forge test`. No installs, no code modification via bash.
+Bash restricted to test runners only: `npm test`, `pytest`, `go test`, `cargo test`, `forge test`. No installs or code modification via bash.

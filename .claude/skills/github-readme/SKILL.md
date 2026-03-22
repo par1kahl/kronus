@@ -6,31 +6,24 @@ context: fork
 allowed-tools: Read, Write, Glob, Grep
 ---
 
-# GitHub README Generator
+Generate a professional README for this project right now.
 
-Generate a README for `$ARGUMENTS` (project path, defaults to current directory).
+Target: $ARGUMENTS (project path, defaults to current directory)
 
-## Process
+Steps:
+1. Read package.json/pyproject.toml/Cargo.toml for project metadata
+2. Scan the source directory structure
+3. Understand the project's purpose, tech stack, and features
 
-1. Read project structure, package.json/pyproject.toml, source files
-2. Understand purpose, tech stack, and key features
-3. Generate comprehensive README
-
-## Sections
-
-1. **Title + Description** — Project name + one-line description
-2. **Badges** — Build status, coverage, license, version
+Write a README with these sections:
+1. **Title + one-line description**
+2. **Badges** (build, coverage, license, version — use shields.io format)
 3. **Features** — Key capabilities as bullet points
-4. **Quick Start** — Install + basic usage (copy-pasteable)
-5. **Usage Examples** — 2-3 common use cases with code
+4. **Quick Start** — Install + basic usage, must work with copy-paste
+5. **Usage Examples** — 2-3 common use cases with code blocks
 6. **Architecture** — Brief overview for contributors
-7. **API Reference** — If applicable, key endpoints/functions
+7. **API Reference** — If applicable
 8. **Contributing** — How to contribute
 9. **License**
 
-## Rules
-
-- Make it scannable: heavy use of headings, code blocks, tables
-- Quick start must work with copy-paste (no hidden setup steps)
-- Optimize title and description for GitHub search
-- Keep it concise — link to docs for details
+Make it scannable: heavy headings, code blocks, tables. Optimize title/description for GitHub search.
