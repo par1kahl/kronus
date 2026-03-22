@@ -38,6 +38,17 @@
 - Remove need for manual `kronus-init` and `/telegram:access group add`
 - One-step: create group → send `/setup` → done
 
+### Daemon Skill Support
+- Ensure /slash skills work properly in headless mode
+- Forward skill triggers (e.g., "standup", "review") correctly
+- Test all 19 skills via Telegram
+- Handle multi-turn skill chains (e.g., /test = test-gen → test-run)
+
+### Merge v4 → main
+- Verify stability after Telegram testing
+- Merge v4 branch into main
+- Tag v4.1.0 release
+
 ### Proposal Context System
 - Store past proposals, client preferences, project templates in second-brain
 - `/upwork-proposal` pulls from past successful proposals for similar jobs
