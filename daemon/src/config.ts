@@ -132,6 +132,35 @@ export function isAllowedGroup(groupId: string, senderId: string): boolean {
   return true
 }
 
+/** Update a project's config field */
+export function updateProjectConfig(groupId: string, key: keyof ProjectConfig, value: unknown): boolean {
+  const projects = loadProjects()
+  const project = projects.projects[groupId]
+  if (!project) return false
+  ;(project as Record<string, unknown>)[key] = value
+  saveProjects(projects)
+  return true
+}
+
+/** Add a tool to a project's allowedTools */
+export function addAllowedTool(groupId: string, tool: string): boolean {
+  const projects = loadProjects()
+  const project = projects.projects[groupId]
+  if (!project) return false
+  if (!project.allowedTools.includes(tool)) {
+    project.allowedTools.push(tool)
+    saveProjects(projects)
+  }
+  return true
+}
+
+/** Get the inbox directory for file downloads */
+export function getInboxDir(groupId: string): string {
+  const dir = join(STATE_DIR, "inbox", groupId)
+  ensureDir(dir)
+  return dir
+}
+
 /** Simple file-based logger */
 export class Logger {
   private logFile: string

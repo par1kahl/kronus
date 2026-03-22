@@ -259,6 +259,100 @@ export class SessionManager {
     }
   }
 
+  /** Change the permission mode for a group's session */
+  setPermissionMode(groupId: string, mode: string): void {
+    const session = this.sessions.get(groupId)
+    if (session) {
+      // Mode change takes effect on next spawn (not mid-run)
+      this.logger.info(`Permission mode for ${groupId} changed to ${mode}`)
+    }
+  }
+
+  /** Reset session — discard session ID so next message starts fresh */
+  resetSession(groupId: string): boolean {
+    const session = this.sessions.get(groupId)
+    if (session?.isRunning) return false // can't reset while running
+    if (session) {
+      session.sessionId = null
+      session.messageQueue = []
+      this.logger.info(`Session reset for ${groupId}`)
+    }
+    this.sessions.delete(groupId)
+    return true
+  }
+
+  /** Set a specific session ID (for /resume command) */
+  setSessionId(groupId: string, sessionId: string): void {
+    let session = this.sessions.get(groupId)
+    if (!session) {
+      const project = getProjectForGroup(groupId)
+      session = {
+        sessionId: null,
+        projectPath: project?.path ?? process.cwd(),
+        groupId,
+        lastActivity: Date.now(),
+        isRunning: false,
+        messageQueue: [],
+      }
+      this.sessions.set(groupId, session)
+    }
+    session.sessionId = sessionId
+    this.logger.info(`Session ID set for ${groupId}: ${sessionId}`)
+  }
+
+  /** Stop a running session */
+  async stopSession(groupId: string): Promise<boolean> {
+    const proc = this.processes.get(groupId)
+    if (!proc) return false
+    proc.kill("SIGTERM")
+    // Wait briefly
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    try { proc.kill("SIGKILL") } catch { /* already dead */ }
+    const session = this.sessions.get(groupId)
+    if (session) session.isRunning = false
+    this.processes.delete(groupId)
+    this.logger.info(`Force stopped session for ${groupId}`)
+    return true
+  }
+
+  /** Get session ID for a group */
+  getSessionId(groupId: string): string | null {
+    return this.sessions.get(groupId)?.sessionId ?? null
+  }
+
+  /** Detect running Claude processes on the system and their working directories */
+  detectRunningClaudeSessions(): Array<{ pid: number; cwd: string; args: string }> {
+    try {
+      const result = Bun.spawnSync(["ps", "aux"], { stdout: "pipe" })
+      const output = result.stdout.toString()
+      const sessions: Array<{ pid: number; cwd: string; args: string }> = []
+
+      for (const line of output.split("\n")) {
+        // Match interactive claude processes (not our daemon's -p calls)
+        if (line.includes("claude") && !line.includes("-p ") && !line.includes("grep") && !line.includes("bun run src/index")) {
+          const parts = line.trim().split(/\s+/)
+          const pid = parseInt(parts[1])
+          if (isNaN(pid)) continue
+
+          // Try to get cwd of the process
+          try {
+            const lsofResult = Bun.spawnSync(["lsof", "-p", String(pid), "-Fn"], { stdout: "pipe" })
+            const lsofOutput = lsofResult.stdout.toString()
+            const cwdMatch = lsofOutput.match(/n(\/[^\n]+)/)
+            const cwd = cwdMatch ? cwdMatch[1] : "unknown"
+            sessions.push({ pid, cwd, args: parts.slice(10).join(" ") })
+          } catch {
+            sessions.push({ pid, cwd: "unknown", args: parts.slice(10).join(" ") })
+          }
+        }
+      }
+
+      return sessions
+    } catch {
+      return []
+    }
+  }
+
   /** Get status of all sessions */
   getStatus(): Array<{ groupId: string; sessionId: string | null; isRunning: boolean; lastActivity: number; queueSize: number }> {
     return Array.from(this.sessions.entries()).map(([groupId, session]) => ({

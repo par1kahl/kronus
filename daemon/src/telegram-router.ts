@@ -1,8 +1,10 @@
 import { Bot, InlineKeyboard, type Context } from "grammy"
 import type { QuestionPayload, QueuedMessage } from "./types"
-import { loadAccess, loadProjects, Logger } from "./config"
+import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInboxDir, Logger } from "./config"
 import { SessionManager, type SessionCallbacks } from "./session-manager"
 import { chunkText } from "./stream-parser"
+import { writeFileSync } from "fs"
+import { join, extname } from "path"
 
 /** Pending question awaiting user response */
 interface PendingQuestion {
@@ -102,7 +104,7 @@ export class TelegramRouter {
       await this.sessionManager.handleMessage(chatId, queuedMessage)
     })
 
-    // Handle photos with captions
+    // Handle photos — download and pass to Claude
     this.bot.on("message:photo", async (ctx) => {
       const chatId = String(ctx.chat.id)
       const chatType = ctx.chat.type
@@ -110,54 +112,291 @@ export class TelegramRouter {
 
       if (!this.gate(chatId, chatType, senderId, ctx)) return
 
-      const caption = ctx.message.caption ?? "Analyze this image"
-      const queuedMessage: QueuedMessage = {
-        text: `[Photo attached] ${caption}`,
-        chatId: ctx.chat.id,
-        messageId: ctx.message.message_id,
-        fromId: ctx.from.id,
-        timestamp: Date.now(),
-      }
+      try {
+        // Get the highest resolution photo
+        const photos = ctx.message.photo
+        const photo = photos[photos.length - 1]
+        const file = await ctx.api.getFile(photo.file_id)
+        const fileUrl = `https://api.telegram.org/file/bot${this.bot.token}/${file.file_path}`
 
-      await this.sessionManager.handleMessage(chatId, queuedMessage)
+        // Download to project inbox
+        const inboxDir = getInboxDir(chatId)
+        const ext = extname(file.file_path ?? ".jpg") || ".jpg"
+        const filename = `photo_${Date.now()}${ext}`
+        const localPath = join(inboxDir, filename)
+
+        const response = await fetch(fileUrl)
+        const buffer = await response.arrayBuffer()
+        writeFileSync(localPath, Buffer.from(buffer))
+
+        this.logger.info(`Downloaded photo to ${localPath}`)
+
+        const caption = ctx.message.caption ?? "Analyze this image"
+        const queuedMessage: QueuedMessage = {
+          text: `I uploaded a photo to ${localPath}. ${caption}`,
+          chatId: ctx.chat.id,
+          messageId: ctx.message.message_id,
+          fromId: ctx.from.id,
+          timestamp: Date.now(),
+        }
+
+        await ctx.react("👀")
+        await this.sessionManager.handleMessage(chatId, queuedMessage)
+      } catch (error) {
+        this.logger.error(`Failed to download photo: ${error}`)
+        await ctx.reply("Failed to download photo.")
+      }
     })
 
-    // Handle /status command
-    this.bot.command("status", async (ctx) => {
+    // Handle documents — download and pass to Claude
+    this.bot.on("message:document", async (ctx) => {
       const chatId = String(ctx.chat.id)
+      const chatType = ctx.chat.type
       const senderId = String(ctx.from.id)
 
+      if (!this.gate(chatId, chatType, senderId, ctx)) return
+
+      try {
+        const doc = ctx.message.document
+        const file = await ctx.api.getFile(doc.file_id)
+        const fileUrl = `https://api.telegram.org/file/bot${this.bot.token}/${file.file_path}`
+
+        const inboxDir = getInboxDir(chatId)
+        const filename = doc.file_name ?? `file_${Date.now()}`
+        const localPath = join(inboxDir, filename)
+
+        const response = await fetch(fileUrl)
+        const buffer = await response.arrayBuffer()
+        writeFileSync(localPath, Buffer.from(buffer))
+
+        this.logger.info(`Downloaded document to ${localPath} (${doc.file_name}, ${doc.file_size} bytes)`)
+
+        const caption = ctx.message.caption ?? `I uploaded ${doc.file_name ?? "a file"}. Analyze it.`
+        const queuedMessage: QueuedMessage = {
+          text: `I uploaded a file to ${localPath} (${doc.file_name ?? "unknown"}, ${doc.file_size ?? 0} bytes). ${caption}`,
+          chatId: ctx.chat.id,
+          messageId: ctx.message.message_id,
+          fromId: ctx.from.id,
+          timestamp: Date.now(),
+        }
+
+        await ctx.react("👀")
+        await this.sessionManager.handleMessage(chatId, queuedMessage)
+      } catch (error) {
+        this.logger.error(`Failed to download document: ${error}`)
+        await ctx.reply("Failed to download file.")
+      }
+    })
+
+    // ─── Session Control Commands ──────────────────────────────────
+
+    // /mode <plan|accept|default|dontask|bypass> — switch permission mode
+    this.bot.command("mode", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
       if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
 
-      const sessions = this.sessionManager.getStatus()
-      if (sessions.length === 0) {
-        await ctx.reply("No active sessions.")
+      const arg = ctx.match?.trim().toLowerCase()
+      const modeMap: Record<string, string> = {
+        plan: "plan",
+        accept: "acceptEdits",
+        acceptedits: "acceptEdits",
+        default: "default",
+        dontask: "dontAsk",
+        bypass: "bypassPermissions",
+        auto: "auto",
+      }
+
+      const mode = modeMap[arg ?? ""]
+      if (!mode) {
+        await ctx.reply(
+          "Usage: /mode <plan|accept|default|dontask|bypass|auto>\n\n" +
+          "Current modes:\n" +
+          "- plan — Claude plans but doesn't make changes\n" +
+          "- accept — Auto-accept file edits\n" +
+          "- default — Ask for permission on dangerous ops\n" +
+          "- dontask — Don't ask, just do\n" +
+          "- bypass — Skip all permission checks\n" +
+          "- auto — Let Claude decide"
+        )
         return
       }
 
+      const updated = updateProjectConfig(chatId, "permissionMode", mode)
+      if (updated) {
+        this.sessionManager.setPermissionMode(chatId, mode)
+        await ctx.reply(`Permission mode set to: ${mode}\nTakes effect on next message.`)
+      } else {
+        await ctx.reply("This group is not mapped to a project. Use kronus-init first.")
+      }
+    })
+
+    // /new — start a fresh session (discard current --resume chain)
+    this.bot.command("new", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const reset = this.sessionManager.resetSession(chatId)
+      if (reset) {
+        await ctx.reply("Session reset. Next message starts a fresh conversation.")
+      } else {
+        await ctx.reply("Cannot reset — a session is currently running. Use /stop first.")
+      }
+    })
+
+    // /stop — stop the current running session
+    this.bot.command("stop", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const stopped = await this.sessionManager.stopSession(chatId)
+      if (stopped) {
+        await ctx.reply("Session stopped.")
+      } else {
+        await ctx.reply("No running session to stop.")
+      }
+    })
+
+    // /sessions — list all active sessions across groups
+    this.bot.command("sessions", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const sessions = this.sessionManager.getStatus()
       const projects = loadProjects()
+
+      if (sessions.length === 0) {
+        await ctx.reply("No active daemon sessions.")
+        return
+      }
+
       const lines = sessions.map((s) => {
         const project = projects.projects[s.groupId]
         const name = project?.name ?? "unknown"
         const status = s.isRunning ? "running" : "idle"
         const age = Math.round((Date.now() - s.lastActivity) / 1000)
-        return `- **${name}**: ${status} (${age}s ago, ${s.queueSize} queued)`
+        const sid = s.sessionId ? s.sessionId.slice(0, 8) + "..." : "none"
+        return `- *${name}*: ${status} (${age}s ago, session: ${sid}, queued: ${s.queueSize})`
       })
 
-      await ctx.reply(`**Active Sessions:**\n${lines.join("\n")}`, {
-        parse_mode: "Markdown",
-      })
+      // Also detect terminal Claude sessions
+      const terminalSessions = this.sessionManager.detectRunningClaudeSessions()
+      let terminalLines = ""
+      if (terminalSessions.length > 0) {
+        terminalLines = "\n\n*Terminal Sessions:*\n" +
+          terminalSessions.map((s) => `- PID ${s.pid}: ${s.cwd}`).join("\n")
+      }
+
+      await ctx.reply(
+        `*Daemon Sessions:*\n${lines.join("\n")}${terminalLines}`,
+        { parse_mode: "Markdown" }
+      )
     })
 
-    // Handle /help command
+    // /resume <session_id> — attach to an existing session
+    this.bot.command("resume", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const sessionId = ctx.match?.trim()
+      if (!sessionId) {
+        // Show current session ID
+        const currentId = this.sessionManager.getSessionId(chatId)
+        if (currentId) {
+          await ctx.reply(`Current session: \`${currentId}\`\n\nUsage: /resume <session_id>`, { parse_mode: "Markdown" })
+        } else {
+          await ctx.reply("No active session. Usage: /resume <session_id>")
+        }
+        return
+      }
+
+      this.sessionManager.setSessionId(chatId, sessionId)
+      await ctx.reply(`Attached to session: \`${sessionId}\`\nNext message will resume this session.`, { parse_mode: "Markdown" })
+    })
+
+    // ─── Permission Commands ───────────────────────────────────────
+
+    // /trust <tool> — permanently add a tool to this project's allowedTools
+    this.bot.command("trust", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const tool = ctx.match?.trim()
+      if (!tool) {
+        const project = loadProjects().projects[chatId]
+        const tools = project?.allowedTools?.join(", ") ?? "none"
+        await ctx.reply(
+          `Usage: /trust <tool_name>\n\n` +
+          `Current allowed tools: ${tools}\n\n` +
+          `Common tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch`
+        )
+        return
+      }
+
+      const added = addAllowedTool(chatId, tool)
+      if (added) {
+        await ctx.reply(`Added "${tool}" to allowed tools. Takes effect on next message.`)
+      } else {
+        await ctx.reply("This group is not mapped to a project.")
+      }
+    })
+
+    // ─── Info Commands ─────────────────────────────────────────────
+
+    // /status — show status of this group's session
+    this.bot.command("status", async (ctx) => {
+      const chatId = String(ctx.chat.id)
+      const senderId = String(ctx.from.id)
+      if (!this.gate(chatId, ctx.chat.type, senderId, ctx)) return
+
+      const sessions = this.sessionManager.getStatus()
+      const thisSession = sessions.find((s) => s.groupId === chatId)
+      const project = loadProjects().projects[chatId]
+
+      if (!project) {
+        await ctx.reply("This group is not mapped to a project.")
+        return
+      }
+
+      const status = thisSession?.isRunning ? "running" : "idle"
+      const sid = thisSession?.sessionId ? thisSession.sessionId.slice(0, 8) + "..." : "none"
+      const age = thisSession ? Math.round((Date.now() - thisSession.lastActivity) / 1000) + "s ago" : "never"
+
+      await ctx.reply(
+        `*${project.name}*\n` +
+        `Path: \`${project.path}\`\n` +
+        `Mode: ${project.permissionMode}\n` +
+        `Tools: ${project.allowedTools.join(", ")}\n` +
+        `Status: ${status}\n` +
+        `Session: ${sid}\n` +
+        `Last activity: ${age}`,
+        { parse_mode: "Markdown" }
+      )
+    })
+
+    // /help command
     this.bot.command("help", async (ctx) => {
       await ctx.reply(
-        "**Kronus Daemon**\n\n" +
-        "Send a message in a mapped group to start a Claude session.\n\n" +
-        "**Commands:**\n" +
-        "/status — Show active sessions\n" +
-        "/help — Show this help\n\n" +
-        "Each group is mapped to a project directory. Claude works on the project and responds here.",
+        "*Kronus Daemon v4.1*\n\n" +
+        "Send a message to start a Claude session for this project.\n\n" +
+        "*Session Control:*\n" +
+        "/mode <plan|accept|default> — Switch permission mode\n" +
+        "/new — Start fresh session\n" +
+        "/stop — Stop running session\n" +
+        "/resume <id> — Attach to existing session\n" +
+        "/sessions — List all sessions\n\n" +
+        "*Permissions:*\n" +
+        "/trust <tool> — Add tool to allowed list\n\n" +
+        "*Info:*\n" +
+        "/status — This group's session info\n" +
+        "/help — This message\n\n" +
+        "*Files:*\n" +
+        "Send photos or documents — they get downloaded and passed to Claude.",
         { parse_mode: "Markdown" }
       )
     })
