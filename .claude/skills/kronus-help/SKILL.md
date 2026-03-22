@@ -1,6 +1,7 @@
 ---
 name: kronus-help
 description: Show Par1kKronus setup guide — how to configure Claude Code, set up the Telegram daemon, add projects, manage permissions. Auto-invoked when user says "kronus help", "how to set up", "configure kronus".
+user-invocable: true
 model: haiku
 context: fork
 allowed-tools: Read
