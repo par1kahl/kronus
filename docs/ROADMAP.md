@@ -88,7 +88,26 @@
 - `daemon/src/session-discovery.ts` — Disk/terminal session scanning, session history
 - `daemon/src/collaborator.ts` — Collaborator mode logic, approval flow, member count caching
 
-## v4.3 — Daemon Dashboard UI
+## v4.3 — Persistent Sessions & Streaming
+
+### Persistent Claude Sessions (stream-json input)
+**Problem:** Current model spawns a new `claude -p` per message, exits, resumes via `--resume`. Each invocation has 2-3s startup overhead and loses mid-turn interactivity.
+**Solution:** Use `--input-format stream-json --output-format stream-json` to keep one Claude process alive per group. Feed messages via stdin, read responses from stdout. True persistent sessions like the terminal.
+- One long-running Claude process per group (not fire-and-forget)
+- Write `{"type":"user","message":"..."}` to stdin for each user message
+- Read stream-json responses continuously
+- No `--resume` needed — session state lives in the running process
+- Falls back to current model if process dies
+
+### Stream Responses to Telegram in Real-Time
+**Problem:** Daemon waits for full Claude response before sending to Telegram. Long responses (plans, analysis) leave the user staring at "typing..." for 30-60 seconds.
+**Solution:** Stream text chunks to Telegram as they arrive from Claude's stream-json output.
+- Send partial responses every ~3 seconds (or on paragraph breaks)
+- Edit the last message with new content as more arrives
+- Final message replaces all partials with the complete response
+- User sees response building in real-time, like watching Claude type in terminal
+
+## v4.4 — Daemon Dashboard UI
 
 ### Web Dashboard for Daemon Monitoring
 - Local web UI (localhost) showing real-time daemon state
