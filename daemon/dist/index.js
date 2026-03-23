@@ -5640,6 +5640,16 @@ function appendSessionHistory(groupId, entry) {
   }
   saveHistoryFile(history);
 }
+function getAllLastSessions() {
+  const history = loadHistoryFile();
+  const result = {};
+  for (const [groupId, entries] of Object.entries(history.groups)) {
+    if (entries.length > 0) {
+      result[groupId] = entries[entries.length - 1].sessionId;
+    }
+  }
+  return result;
+}
 function formatRelativeTime(timestampMs) {
   const diffMs = Date.now() - timestampMs;
   const seconds = Math.floor(diffMs / 1000);
@@ -5686,6 +5696,27 @@ class SessionManager {
     this.callbacks = callbacks;
     this.logger = logger;
     this.sessionTimeoutMs = sessionTimeoutMs;
+  }
+  restoreSessions() {
+    const lastSessions = getAllLastSessions();
+    let restored = 0;
+    for (const [groupId, sessionId] of Object.entries(lastSessions)) {
+      const project = getProjectForGroup(groupId);
+      if (project) {
+        this.sessions.set(groupId, {
+          sessionId,
+          projectPath: project.path,
+          groupId,
+          lastActivity: Date.now(),
+          isRunning: false,
+          messageQueue: []
+        });
+        restored++;
+      }
+    }
+    if (restored > 0) {
+      this.logger.info(`Restored ${restored} session(s) from history`);
+    }
   }
   startCleanup() {
     this.cleanupInterval = setInterval(() => this.cleanupIdleSessions(), 60000);
@@ -5802,13 +5833,14 @@ class SessionManager {
       session.lastActivity = Date.now();
       if (isResult(event)) {
         session.sessionId = extractSessionId(event);
-        if (event.result && event.result !== accumulatedText) {
-          lastResultText = event.result;
-          const textToSend = event.result;
+        const textToSend = event.result || accumulatedText;
+        if (textToSend) {
+          lastResultText = textToSend;
           const chunks = chunkText(textToSend);
           for (const chunk of chunks) {
             await this.callbacks.onText(groupId, chunk);
           }
+          accumulatedText = "";
         }
         if (event.usage) {
           this.logger.info(`Usage for ${groupId}: ${event.usage.input_tokens} in / ${event.usage.output_tokens} out`);
@@ -6200,14 +6232,11 @@ class TelegramRouter {
         }
       }
     });
-    this.bot.on("message:text", async (ctx) => {
+    this.bot.on("message:text", async (ctx, next) => {
       const chatId = String(ctx.chat.id);
       const chatType = ctx.chat.type;
       const senderId = String(ctx.from.id);
       const messageText = ctx.message.text;
-      if (!this.gate(chatId, chatType, senderId, ctx)) {
-        return;
-      }
       const pending = this.pendingQuestions.get(chatId);
       if (pending) {
         clearTimeout(pending.timeout);
@@ -6215,9 +6244,16 @@ class TelegramRouter {
         pending.resolve(messageText);
         return;
       }
+      if (messageText.startsWith("/")) {
+        await next();
+        return;
+      }
+      if (!this.gate(chatId, chatType, senderId, ctx)) {
+        return;
+      }
       if (chatType === "group" || chatType === "supergroup") {
         const isCollabMode = await this.collaboratorManager.isActive(chatId);
-        if (isCollabMode && !messageText.startsWith("/")) {
+        if (isCollabMode) {
           return;
         }
       }
@@ -6896,12 +6932,11 @@ _No collaborators yet. Use /collab add <user\\_id> to add._`);
     const chunks = chunkText(html);
     for (const chunk of chunks) {
       try {
-        await this.bot.api.sendMessage(chatId, chunk, {
-          parse_mode: "HTML"
-        });
+        await this.bot.api.sendMessage(chatId, chunk, { parse_mode: "HTML" });
       } catch {
         try {
-          await this.bot.api.sendMessage(chatId, stripHtml(chunk));
+          const plain = stripHtml(chunk);
+          await this.bot.api.sendMessage(chatId, plain);
         } catch (error) {
           this.logger.error(`Failed to send message to ${groupId}: ${error}`);
         }
@@ -6915,13 +6950,9 @@ _No collaborators yet. Use /collab add <user\\_id> to add._`);
     const existingMsgId = this.statusMessages.get(groupId);
     try {
       if (existingMsgId) {
-        await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`, {
-          parse_mode: "HTML"
-        });
+        await this.bot.api.editMessageText(chatId, existingMsgId, `\u23F3 ${status}`, { parse_mode: "HTML" });
       } else {
-        const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`, {
-          parse_mode: "HTML"
-        });
+        const msg = await this.bot.api.sendMessage(chatId, `\u23F3 ${status}`, { parse_mode: "HTML" });
         this.statusMessages.set(groupId, msg.message_id);
       }
     } catch {
@@ -7025,6 +7056,7 @@ ${markdownToTelegramHtml(question.question)}`;
     this.logger.info("Starting Telegram router...");
     const botInfo = await this.bot.api.getMe();
     this.logger.info(`Bot connected: @${botInfo.username} (${botInfo.id})`);
+    this.sessionManager.restoreSessions();
     this.sessionManager.startCleanup();
     this.bot.start({
       onStart: () => {

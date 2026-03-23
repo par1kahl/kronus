@@ -974,12 +974,19 @@ export class TelegramRouter {
     // Clean up any status message
     await this.deleteStatusMessage(groupId)
 
-    const chunks = chunkText(text)
+    const html = markdownToTelegramHtml(text)
+    const chunks = chunkText(html)
     for (const chunk of chunks) {
       try {
-        await this.bot.api.sendMessage(chatId, chunk)
-      } catch (error) {
-        this.logger.error(`Failed to send message to ${groupId}: ${error}`)
+        await this.bot.api.sendMessage(chatId, chunk, { parse_mode: "HTML" })
+      } catch {
+        // Retry without formatting if HTML parsing fails
+        try {
+          const plain = stripHtml(chunk)
+          await this.bot.api.sendMessage(chatId, plain)
+        } catch (error) {
+          this.logger.error(`Failed to send message to ${groupId}: ${error}`)
+        }
       }
     }
   }
@@ -993,9 +1000,9 @@ export class TelegramRouter {
 
     try {
       if (existingMsgId) {
-        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`)
+        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`, { parse_mode: "HTML" })
       } else {
-        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`)
+        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`, { parse_mode: "HTML" })
         this.statusMessages.set(groupId, msg.message_id)
       }
     } catch {
