@@ -979,8 +979,11 @@ export class TelegramRouter {
     for (const chunk of chunks) {
       try {
         await this.bot.api.sendMessage(chatId, chunk, { parse_mode: "HTML" })
-      } catch {
-        // Retry without formatting if HTML parsing fails
+      } catch (htmlError) {
+        // Log the HTML failure so we can debug formatting issues
+        this.logger.warn(`HTML send failed for ${groupId}: ${htmlError}`)
+        this.logger.debug(`Failed HTML chunk (first 200 chars): ${chunk.slice(0, 200)}`)
+        // Retry without formatting
         try {
           const plain = stripHtml(chunk)
           await this.bot.api.sendMessage(chatId, plain)
