@@ -112,6 +112,17 @@
 - Final message replaces all partials with the complete response
 - User sees response building in real-time, like watching Claude type in terminal
 
+### Google Drive Integration for Document Sharing
+**Problem:** Claude creates docs/proposals/reports locally. Hard to share from phone — files are on the Mac, not accessible to teammates.
+**Solution:** Sync documents to Google Drive with sharing controls.
+- Google Drive folder: `kronus/` mirrors local paths (e.g., `desktop/par1k/xyz` → `kronus/par1k/xyz`)
+- Only docs/reports/proposals synced — NOT code files (those are on git)
+- Manual trigger: "save this to drive" or "share this with email@example.com"
+- Per-file sharing: "share proposal.md with john@email.com" → edit access to that file only, not the whole folder
+- Collaborators in Telegram groups = known people, so edit access by default
+- Uses Google Drive API or Google Workspace MCP server
+- Commands: `/share <file> <email>`, `/drive save <file>`, `/drive list`
+
 ## v4.4 — Daemon Dashboard UI
 
 ### Web Dashboard for Daemon Monitoring
