@@ -99,6 +99,11 @@
 - No `--resume` needed — session state lives in the running process
 - Falls back to current model if process dies
 
+### Self-Contained Responses (workaround until persistent sessions)
+- Current: prepend `[TELEGRAM MODE]` instruction to every message
+- Problem: Claude references "above" content that user never saw (intermediate output)
+- v4.3 fix: persistent sessions eliminate this — user sees everything in real-time
+
 ### Stream Responses to Telegram in Real-Time
 **Problem:** Daemon waits for full Claude response before sending to Telegram. Long responses (plans, analysis) leave the user staring at "typing..." for 30-60 seconds.
 **Solution:** Stream text chunks to Telegram as they arrive from Claude's stream-json output.
