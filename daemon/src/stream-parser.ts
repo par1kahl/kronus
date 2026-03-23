@@ -123,8 +123,7 @@ export function markdownToTelegramHtml(text: string): string {
   const codeBlocks: string[] = []
   let result = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_match, lang, code) => {
     const idx = codeBlocks.length
-    const langAttr = lang ? ` class="language-${lang}"` : ""
-    codeBlocks.push(`<pre><code${langAttr}>${escapeHtml(code.trimEnd())}</code></pre>`)
+    codeBlocks.push(`<pre>${escapeHtml(code.trimEnd())}</pre>`)
     return `\x00CODEBLOCK_${idx}\x00`
   })
 
@@ -161,10 +160,7 @@ export function markdownToTelegramHtml(text: string): string {
   // Step 8: Links — [text](url)
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
 
-  // Step 9: Slash commands — /command → code formatted
-  result = result.replace(/(?<!\w)(\/[a-z][a-z0-9_-]*)(?!\w)/g, "<code>$1</code>")
-
-  // Step 10: Bullet lists — - item or * item → bullet
+  // Step 9: Bullet lists — - item or * item → bullet
   result = result.replace(/^[\t ]*[-*]\s+(.+)$/gm, "  • $1")
 
   // Step 11: Numbered lists — 1. item → keep number with dot
