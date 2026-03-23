@@ -70,15 +70,25 @@
 - New collaborator approval flow via inline keyboard buttons
 - Global `allowFrom` users are always admins across all groups
 
+### UX Improvements ✅
+- `/menu` — interactive command menu with emoji inline buttons
+- `/setup` pins a quick-start intro message to the group
+- Markdown formatting for responses (with plain text fallback)
+- Session persistence across daemon restarts
+- Transcripts saved to disk for review
+- Auto-commit + push after each session
+
+### Daemon Separation ✅ (stability fix)
+- Daemon moved to separate repo: `github.com/par1kahl/kronus-daemon`
+- Installed at `~/.claude/daemon/` — isolated from project code
+- Prevents self-modification: Claude sessions can't edit daemon source
+- See `docs/v4.1-youtube-content.md` for the full story
+
 ### New Files
 - `daemon/src/session-discovery.ts` — Disk/terminal session scanning, session history
 - `daemon/src/collaborator.ts` — Collaborator mode logic, approval flow, member count caching
 
-## v4.3 — Merge v4 → main + Stabilization
-
-- Verify stability after v4.2 Telegram testing
-- Merge v4 branch into main
-- Tag v4.2.0 release
+## v4.3 — Dashboard UI
 
 ## v4.4 — Daemon Dashboard UI
 
