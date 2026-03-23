@@ -99,6 +99,14 @@
 - No `--resume` needed — session state lives in the running process
 - Falls back to current model if process dies
 
+### Bash Permission Forwarding via Telegram
+**Problem:** In fire-and-forget mode (`claude -p`), bash commands either auto-approve or get blocked. No way to see what Claude wants to run and approve/deny from Telegram. Some commands get stuck waiting for terminal approval that never comes.
+**Solution:** With persistent sessions, intercept permission prompts from Claude's stdout and forward to Telegram as inline buttons (Approve/Deny). User taps, daemon writes response to stdin, Claude continues.
+- Show the exact command: "Claude wants to run: `npx create-next-app@latest . --typescript`"
+- Approve / Deny / Approve All (for session) buttons
+- Timeout falls back to deny (safe default)
+- Track which commands were approved per session for audit
+
 ### Self-Contained Responses (workaround until persistent sessions)
 - Current: prepend `[TELEGRAM MODE]` instruction to every message
 - Problem: Claude references "above" content that user never saw (intermediate output)
