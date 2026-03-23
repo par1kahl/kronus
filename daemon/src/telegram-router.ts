@@ -111,7 +111,7 @@ export class TelegramRouter {
     })
 
     // Handle text messages
-    this.bot.on("message:text", async (ctx) => {
+    this.bot.on("message:text", async (ctx, next) => {
       const chatId = String(ctx.chat.id)
       const chatType = ctx.chat.type
       const senderId = String(ctx.from.id)
@@ -126,8 +126,11 @@ export class TelegramRouter {
         return
       }
 
-      // Skip /commands — let grammy command handlers process them
-      if (messageText.startsWith("/")) return
+      // Pass /commands to grammy command handlers via next()
+      if (messageText.startsWith("/")) {
+        await next()
+        return
+      }
 
       // Gate: check access
       if (!this.gate(chatId, chatType, senderId, ctx)) {
