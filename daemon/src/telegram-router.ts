@@ -117,12 +117,7 @@ export class TelegramRouter {
       const senderId = String(ctx.from.id)
       const messageText = ctx.message.text
 
-      // Gate: check access
-      if (!this.gate(chatId, chatType, senderId, ctx)) {
-        return
-      }
-
-      // Check if this is an answer to a pending question
+      // Check if this is an answer to a pending question (before skipping /commands)
       const pending = this.pendingQuestions.get(chatId)
       if (pending) {
         clearTimeout(pending.timeout)
@@ -131,11 +126,18 @@ export class TelegramRouter {
         return
       }
 
-      // v4.2: In collaborator mode, ignore messages that don't start with /c
-      // (The /c command handler takes care of forwarding /c messages)
+      // Skip /commands — let grammy command handlers process them
+      if (messageText.startsWith("/")) return
+
+      // Gate: check access
+      if (!this.gate(chatId, chatType, senderId, ctx)) {
+        return
+      }
+
+      // v4.2: In collaborator mode, ignore non-/c messages
       if (chatType === "group" || chatType === "supergroup") {
         const isCollabMode = await this.collaboratorManager.isActive(chatId)
-        if (isCollabMode && !messageText.startsWith("/")) {
+        if (isCollabMode) {
           // Human-to-human chat — bot ignores
           return
         }
