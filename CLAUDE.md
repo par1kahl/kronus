@@ -18,10 +18,14 @@ Node.js/Bun daemon that turns Telegram into a full control plane:
 - **Project init:** `kronus-init.sh --group <id> --name <name>`
 
 ### Key Paths
-- Daemon source: `daemon/src/`
+- Daemon repo: `~/.claude/daemon/` (separate repo: github.com/par1kahl/kronus-daemon)
+- Daemon CLI: `~/.claude/daemon/scripts/kronus-daemon.sh`
 - Projects config: `~/.claude/channels/telegram/projects.json`
 - Daemon PID: `~/.claude/channels/telegram/daemon.pid`
 - Daemon logs: `~/.claude/channels/telegram/logs/daemon.log`
+- Transcripts: `~/.claude/channels/telegram/transcripts/<groupId>/`
+
+**Note:** Daemon code is in a separate repo to prevent Telegram Claude sessions from modifying the daemon's own source code.
 
 ## Agents (10 — complex multi-turn work)
 
