@@ -133,11 +133,11 @@ Use these by saying "Invoke [agent] to...":
 
 ## Tips
 
-- **From Telegram?** Just describe what you want — skills trigger automatically
+- **From Telegram?** Say it naturally — "generate a standup", "review changes", "write tests for auth.ts". Don't use /slash syntax for skills — just describe what you want.
+- **From terminal?** Use `/skill` syntax: `/standup-update`, `/quick-review file.ts`
 - **Switch modes:** `/mode plan` before big changes, `/mode accept` for trusted work
 - **Fresh start:** `/new` clears conversation context
 - **Upload files:** Send screenshots, logs, or code files directly in chat
-- **Simple task?** Use a `/skill` — fast, cheap (haiku/sonnet)
 - **Complex task?** "Invoke [agent]" — multi-turn, thorough (sonnet)
 - **Multiple tasks?** "Launch [team]" — parallel execution
 - **Cost conscious?** Skills use haiku where possible, agents use sonnet, only planner uses opus
