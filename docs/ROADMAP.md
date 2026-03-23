@@ -88,9 +88,7 @@
 - `daemon/src/session-discovery.ts` — Disk/terminal session scanning, session history
 - `daemon/src/collaborator.ts` — Collaborator mode logic, approval flow, member count caching
 
-## v4.3 — Dashboard UI
-
-## v4.4 — Daemon Dashboard UI
+## v4.3 — Daemon Dashboard UI
 
 ### Web Dashboard for Daemon Monitoring
 - Local web UI (localhost) showing real-time daemon state
