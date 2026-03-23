@@ -123,7 +123,8 @@ export function markdownToTelegramHtml(text: string): string {
   const codeBlocks: string[] = []
   let result = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_match, lang, code) => {
     const idx = codeBlocks.length
-    codeBlocks.push(`<pre>${escapeHtml(code.trimEnd())}</pre>`)
+    const langAttr = lang ? ` class="language-${lang}"` : ""
+    codeBlocks.push(`<pre><code${langAttr}>${escapeHtml(code.trimEnd())}</code></pre>`)
     return `\x00CODEBLOCK_${idx}\x00`
   })
 
@@ -160,7 +161,10 @@ export function markdownToTelegramHtml(text: string): string {
   // Step 8: Links — [text](url)
   result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
 
-  // Step 9: Bullet lists — - item or * item → bullet
+  // Step 9: Slash commands — /command → code formatted
+  result = result.replace(/(?<!\w)(\/[a-z][a-z0-9_-]*)(?!\w)/g, "<code>$1</code>")
+
+  // Step 10: Bullet lists — - item or * item → bullet
   result = result.replace(/^[\t ]*[-*]\s+(.+)$/gm, "  • $1")
 
   // Step 11: Numbered lists — 1. item → keep number with dot
@@ -177,20 +181,6 @@ export function markdownToTelegramHtml(text: string): string {
 
   // Step 15: Restore code blocks
   result = result.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_match, idx) => codeBlocks[parseInt(idx)])
-
-  // Step 16: Fix unclosed tags to prevent Telegram HTML rejection
-  const supported = ["b", "i", "s", "u", "pre", "code"]
-  const tagCounts: Record<string, number> = {}
-  for (const tag of supported) {
-    const opens = (result.match(new RegExp(`<${tag}(\\s[^>]*)?>`, "g")) ?? []).length
-    const closes = (result.match(new RegExp(`</${tag}>`, "g")) ?? []).length
-    const diff = opens - closes
-    if (diff > 0) {
-      for (let j = 0; j < diff; j++) {
-        result += `</${tag}>`
-      }
-    }
-  }
 
   return result.trim()
 }

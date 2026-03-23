@@ -4,7 +4,7 @@ import { loadAccess, loadProjects, updateProjectConfig, addAllowedTool, getInbox
 import { SessionManager, type SessionCallbacks } from "./session-manager"
 import { CollaboratorManager } from "./collaborator"
 import { detectTerminalSessions, discoverDiskSessions, resolveShortId, loadSessionHistory, formatRelativeTime } from "./session-discovery"
-import { chunkText, markdownToTelegramHtml, stripHtml } from "./stream-parser"
+import { chunkText } from "./stream-parser"
 import { writeFileSync } from "fs"
 import { join, extname, basename } from "path"
 
@@ -974,22 +974,12 @@ export class TelegramRouter {
     // Clean up any status message
     await this.deleteStatusMessage(groupId)
 
-    const html = markdownToTelegramHtml(text)
-    const chunks = chunkText(html)
+    const chunks = chunkText(text)
     for (const chunk of chunks) {
       try {
-        await this.bot.api.sendMessage(chatId, chunk, { parse_mode: "HTML" })
-      } catch (htmlError) {
-        // Log the HTML failure so we can debug formatting issues
-        this.logger.warn(`HTML send failed for ${groupId}: ${htmlError}`)
-        this.logger.debug(`Failed HTML chunk (first 200 chars): ${chunk.slice(0, 200)}`)
-        // Retry without formatting
-        try {
-          const plain = stripHtml(chunk)
-          await this.bot.api.sendMessage(chatId, plain)
-        } catch (error) {
-          this.logger.error(`Failed to send message to ${groupId}: ${error}`)
-        }
+        await this.bot.api.sendMessage(chatId, chunk)
+      } catch (error) {
+        this.logger.error(`Failed to send message to ${groupId}: ${error}`)
       }
     }
   }
@@ -1003,9 +993,9 @@ export class TelegramRouter {
 
     try {
       if (existingMsgId) {
-        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`, { parse_mode: "HTML" })
+        await this.bot.api.editMessageText(chatId, existingMsgId, `⏳ ${status}`)
       } else {
-        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`, { parse_mode: "HTML" })
+        const msg = await this.bot.api.sendMessage(chatId, `⏳ ${status}`)
         this.statusMessages.set(groupId, msg.message_id)
       }
     } catch {
@@ -1042,32 +1032,29 @@ export class TelegramRouter {
         if ((idx + 1) % 2 === 0) keyboard.row()
       })
 
-      // Format question text
-      let questionText = `<b>Claude is asking:</b>\n${markdownToTelegramHtml(question.question)}`
+      // Format question text — plain text, no HTML
+      let questionText = `Claude is asking:\n${question.question}`
       if (question.options.length > 0) {
         questionText += "\n"
         question.options.forEach((opt, idx) => {
           const letter = String.fromCharCode(65 + idx)
-          questionText += `\n<b>${letter}.</b> ${markdownToTelegramHtml(opt.label)}`
-          if (opt.description) questionText += ` — ${markdownToTelegramHtml(opt.description)}`
+          questionText += `\n${letter}. ${opt.label}`
+          if (opt.description) questionText += ` — ${opt.description}`
         })
-        questionText += "\n\n<i>Tap a button or type a custom answer.</i>"
+        questionText += "\n\nTap a button or type a custom answer."
       } else {
-        questionText += "\n\n<i>Type your answer:</i>"
+        questionText += "\n\nType your answer:"
       }
 
       try {
         const msg = await this.bot.api.sendMessage(chatId, questionText, {
-          parse_mode: "HTML",
           reply_markup: question.options.length > 0 ? keyboard : undefined,
         })
 
         // Set up timeout (2 minutes)
         const timeout = setTimeout(() => {
           this.pendingQuestions.delete(groupId)
-          this.bot.api.editMessageText(chatId, msg.message_id, questionText + "\n\n⏰ <i>Timed out — Claude will decide automatically.</i>", {
-            parse_mode: "HTML",
-          }).catch(() => {})
+          this.bot.api.editMessageText(chatId, msg.message_id, questionText + "\n\nTimed out — Claude will decide automatically.").catch(() => {})
           resolve("")
         }, 120_000)
 
