@@ -1,6 +1,6 @@
 # Par1kKronus
 
-**Claude Code Operating System — 10 agents + 19 skills + 9 MCP servers + swarm mode + Telegram channels for AI engineering, full-stack development, lead generation, and business automation.**
+**Claude Code Operating System — 10 agents + 19 skills + 9 MCP servers + swarm mode + Telegram daemon for AI engineering, full-stack development, lead generation, and business automation.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Claude Code](https://img.shields.io/badge/Claude-Code-blue)](https://claude.ai/claude-code)
@@ -13,14 +13,28 @@
 
 ## Architecture
 
-Par1kKronus v4.0 is a hybrid system:
+Par1kKronus v4.2 is a hybrid system:
 
 - **Agents** (10) — Complex multi-turn work: architecture design, full PR reviews, security audits, proposal writing
 - **Skills** (19) — Quick single-command workflows: test gen, cover letters, LinkedIn posts, standup updates
 - **MCP Servers** (9) — External integrations: GitHub, Playwright, Slack, Notion, Linear, Brave Search, Context7
 - **Teams** (4) — Agent swarm configurations for parallel execution
-- **Channels** — Telegram integration for remote task management
+- **Telegram Daemon** — Multi-project routing, session management, collaborator mode ([separate repo](https://github.com/par1kahl/kronus-daemon))
 - **Hooks** — Automated safety guards and notifications
+
+### Telegram Control Plane
+
+The daemon ([kronus-daemon](https://github.com/par1kahl/kronus-daemon)) turns Telegram into a full control plane for Claude Code:
+
+- **One group per project** — each Telegram group maps to a project directory
+- **Session continuity** — conversations persist via `claude -p --resume`
+- **Bot commands** — `/mode`, `/new`, `/stop`, `/resume`, `/sessions`, `/status`, `/trust`
+- **File uploads** — send photos/documents from phone, Claude analyzes them
+- **Collaborator mode** — `/c` prefix for Claude in multi-user groups
+- **Auto-commit** — changes committed and pushed after each session
+- **Transcripts** — full session history saved to disk for review
+
+The daemon lives in its own repo to prevent Claude sessions from modifying the daemon's own source code. See [Why a Separate Repo?](docs/v4.1-youtube-content.md#the-self-modification-problem-why-the-daemon-needs-its-own-repo)
 
 ### Why Agents + Skills?
 
