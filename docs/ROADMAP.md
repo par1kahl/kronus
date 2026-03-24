@@ -112,13 +112,11 @@
 - Problem: Claude references "above" content that user never saw (intermediate output)
 - v4.3 fix: persistent sessions eliminate this — user sees everything in real-time
 
-### Stream Responses to Telegram in Real-Time
-**Problem:** Daemon waits for full Claude response before sending to Telegram. Long responses (plans, analysis) leave the user staring at "typing..." for 30-60 seconds.
-**Solution:** Stream text chunks to Telegram as they arrive from Claude's stream-json output.
-- Send partial responses every ~3 seconds (or on paragraph breaks)
-- Edit the last message with new content as more arrives
-- Final message replaces all partials with the complete response
-- User sees response building in real-time, like watching Claude type in terminal
+### Stream Responses to Telegram in Real-Time ⚠️ (CLI limitation)
+**Problem:** Long responses leave user staring at "typing..." for 30-60s.
+**Finding:** Claude CLI's stream-json sends full content blocks, not token-level deltas. `--include-partial-messages` doesn't produce incremental streaming with `--input-format stream-json`. Real-time text streaming not possible with current CLI.
+**Workaround:** Typing indicator + tool use status updates (📖 Reading, ✏️ Editing, 🔧 Running) give visibility into what Claude is doing. User sees activity, not blank screen.
+**Future:** If Claude CLI adds token-level streaming to `--input-format stream-json`, enable partial text edits in Telegram.
 
 ### Google Drive Integration for Document Sharing
 **Problem:** Claude creates docs/proposals/reports locally. Hard to share from phone — files are on the Mac, not accessible to teammates.
