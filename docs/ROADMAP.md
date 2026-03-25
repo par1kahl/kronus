@@ -88,48 +88,46 @@
 - `daemon/src/session-discovery.ts` — Disk/terminal session scanning, session history
 - `daemon/src/collaborator.ts` — Collaborator mode logic, approval flow, member count caching
 
-## v4.3 — Persistent Sessions & Streaming
+## v4.3 — Persistent Sessions & Permission Forwarding ✅
 
-### Persistent Claude Sessions (stream-json input)
-**Problem:** Current model spawns a new `claude -p` per message, exits, resumes via `--resume`. Each invocation has 2-3s startup overhead and loses mid-turn interactivity.
-**Solution:** Use `--input-format stream-json --output-format stream-json` to keep one Claude process alive per group. Feed messages via stdin, read responses from stdout. True persistent sessions like the terminal.
-- One long-running Claude process per group (not fire-and-forget)
-- Write `{"type":"user","message":"..."}` to stdin for each user message
-- Read stream-json responses continuously
-- No `--resume` needed — session state lives in the running process
-- Falls back to current model if process dies
+### Persistent Claude Sessions ✅
+- One long-running Claude process per group via `--input-format stream-json`
+- Messages sent via stdin NDJSON, responses read continuously
+- Auto-restart on process death, falls back gracefully
+- Session state lives in running process — no `--resume` needed within session
 
-### Bash Permission Forwarding via Telegram
-**Problem:** In fire-and-forget mode (`claude -p`), bash commands either auto-approve or get blocked. No way to see what Claude wants to run and approve/deny from Telegram. Some commands get stuck waiting for terminal approval that never comes.
-**Solution:** With persistent sessions, intercept permission prompts from Claude's stdout and forward to Telegram as inline buttons (Approve/Deny). User taps, daemon writes response to stdin, Claude continues.
-- Show the exact command: "Claude wants to run: `npx create-next-app@latest . --typescript`"
-- Approve / Deny / Approve All (for session) buttons
-- Timeout falls back to deny (safe default)
-- Track which commands were approved per session for audit
+### Permission Forwarding ✅
+- Detects `permission_denials` in result events
+- Shows Approve / Always Allow / Deny buttons in Telegram
+- Deduplicated, bash-only (non-bash tools auto-allowed)
+- "Always Allow" persists to projects.json
 
-### Self-Contained Responses (workaround until persistent sessions)
-- Current: prepend `[TELEGRAM MODE]` instruction to every message
-- Problem: Claude references "above" content that user never saw (intermediate output)
-- v4.3 fix: persistent sessions eliminate this — user sees everything in real-time
+### Formatting & UX Fixes ✅
+- Fixed double HTML conversion (persistent-session → router)
+- Fixed nested bold tags in headings
+- Added table conversion for Telegram
+- `[TELEGRAM MODE]` prefix for self-contained responses
+- `registerProject` defaults: Bash + acceptEdits for all new projects
 
-### Stream Responses to Telegram in Real-Time ⚠️ (CLI limitation)
-**Problem:** Long responses leave user staring at "typing..." for 30-60s.
-**Finding:** Claude CLI's stream-json sends full content blocks, not token-level deltas. `--include-partial-messages` doesn't produce incremental streaming with `--input-format stream-json`. Real-time text streaming not possible with current CLI.
-**Workaround:** Typing indicator + tool use status updates (📖 Reading, ✏️ Editing, 🔧 Running) give visibility into what Claude is doing. User sees activity, not blank screen.
-**Future:** If Claude CLI adds token-level streaming to `--input-format stream-json`, enable partial text edits in Telegram.
+### Streaming ⚠️ (CLI limitation)
+- Claude CLI sends full content blocks, not token-level deltas
+- Real-time text streaming not possible with current `--input-format stream-json`
+- Workaround: typing indicator + tool use status updates (📖 ✏️ 🔧 🔍 🤖)
 
-### Google Drive Integration for Document Sharing
-**Problem:** Claude creates docs/proposals/reports locally. Hard to share from phone — files are on the Mac, not accessible to teammates.
-**Solution:** Sync documents to Google Drive with sharing controls.
-- Google Drive folder: `kronus/` mirrors local paths (e.g., `desktop/par1k/xyz` → `kronus/par1k/xyz`)
-- Only docs/reports/proposals synced — NOT code files (those are on git)
-- Manual trigger: "save this to drive" or "share this with email@example.com"
-- Per-file sharing: "share proposal.md with john@email.com" → edit access to that file only, not the whole folder
-- Collaborators in Telegram groups = known people, so edit access by default
-- Uses Google Drive API or Google Workspace MCP server
-- Commands: `/share <file> <email>`, `/drive save <file>`, `/drive list`
+### Google Drive Module (built, needs GCP setup to test)
+- `google-drive.ts` — service account auth, upload, share
+- `/drive <file>` and `/share <file> <email>` commands ready
+- Mirrors local paths to Kronus/ folder in Drive
 
-## v4.4 — Daemon Dashboard UI
+## v4.4 — Google Drive + Dashboard UI
+
+### Google Drive Setup & Testing
+- Set up GCP service account, enable Drive API
+- Create Kronus/ folder, share with service account
+- Test `/drive` and `/share` commands end-to-end
+- Auto-upload docs/proposals when requested from Telegram
+
+### Daemon Dashboard UI
 
 ### Web Dashboard for Daemon Monitoring
 - Local web UI (localhost) showing real-time daemon state
