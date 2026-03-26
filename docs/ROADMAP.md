@@ -158,7 +158,52 @@
 - Follow-up reminders via Telegram ("You qualified lead X 3 days ago — follow up?")
 - Win/loss tracking for proposal success rate
 
-## v4.6 — Claude Code as a Service
+## v4.6 — Open Source Onboarding (Share Kronus)
+
+### Self-Setup for Anyone
+**Problem:** Kronus is hardcoded for Par1k's setup — paths, bot token, project structure. A friend or team member can't clone the repo and get their own Kronus running.
+**Solution:** A guided onboarding flow that sets up Kronus from scratch for any user.
+
+#### One-Command Install
+```bash
+git clone https://github.com/par1kahl/claude-kronus.git
+cd claude-kronus && ./scripts/install.sh
+```
+- Interactive setup wizard: bot token, name, first project
+- Auto-creates `~/.claude/` structure, daemon, configs
+- No hardcoded paths or user-specific assumptions
+
+#### Onboarding Flow
+1. **Bot setup:** Paste Telegram bot token → saved to `.env`
+2. **Name your Kronus:** Choose a name (default: "Kronus") — used in messages
+3. **First project:** Select a directory or create one
+4. **First group:** Instructions to create Telegram group + add bot
+5. **Test:** Send a message → verify it works
+
+#### Repo Structure for Distribution
+- Separate user config from system code (no user data in git)
+- `config.example.json` templates for projects, access, MCP
+- `.env.example` for tokens
+- All paths relative or configurable
+- README with step-by-step setup guide
+- Docker option for zero-dependency install
+
+#### What Stays Personal (not in repo)
+- Bot token (`.env`)
+- `access.json` (who can message)
+- `projects.json` (which projects mapped)
+- `session-history.json`
+- `transcripts/`
+- `google-drive-key.json`
+
+#### What Ships in Repo
+- All skills (19+), agents (10), rules, teams
+- Daemon source code (kronus-daemon repo)
+- Scripts (install, daemon management)
+- MCP config templates
+- Documentation
+
+## v5.0 — Claude Code as a Service
 
 ### Remote/Server Deployment
 - Run the daemon + Claude Code on a remote server (VPS/cloud)
@@ -175,5 +220,4 @@
 - Brave Search API integration (when free tier available)
 - GitHub token with fine-grained scopes for PR automation
 - Notion MCP for knowledge base management
-- Client-packaged ZIP plugins (ship skills to clients)
 - Cron-based scheduled briefings via Telegram
