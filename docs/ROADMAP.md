@@ -162,27 +162,30 @@
 - `google-drive.ts` — service account auth, upload, share
 - `/drive <file>` and `/share <file> <email>` commands ready
 
-## v5.0 — Personal AI + Dashboard + Open Source
+## v5.0 — Personal AI + Dashboard + Open Source ✅
 
-### Phase 1: Personal Kronus DM — Cross-Session Memory & Admin Hub
-- Parik's DM as personal assistant with cross-project memory
-- Memory extraction from all sessions (decisions, todos, people, state)
-- Daily briefing DM (morning summary across all projects)
-- Admin commands in DM (/projects, /approve, /todos, /memory search)
-- Personal journal (ideas, thoughts, notes in ~/second-brain/kronus/)
+### Phase 1: Personal Kronus DM ✅
+- Personal DM session mapped to ~/second-brain/kronus/ with Kronus persona
+- Cross-session memory: decisions, todos, people, state extracted from every turn
+- Memory stored in JSONL files, injected into system prompts on session start
+- Daily briefing at 9am local time (configurable) + /briefing on-demand
+- Admin commands: /projects, /todos, /approve, /journal, /briefing
+- Personal journal: auto-saved DM conversations with keyword search
 
-### Phase 2: Dashboard v2 — Full Control Panel
-- Live session viewer (real-time tool calls, responses, token usage)
-- Persona manager (create/edit/preview from dashboard)
-- Scope & security panel (approve/deny from dashboard, audit log)
-- Cost tracking (per-project token usage, daily/weekly graphs)
-- UX polish (responsive, notifications, new pages)
+### Phase 2: Dashboard v2 ✅
+- 8 pages: Overview, Sessions, Session Detail, Projects, Personas, Security, Costs, Logs
+- Live session viewer with SSE real-time activity feed
+- Persona manager: create/edit/preview/delete from dashboard
+- Scope & security panel: approve/deny from dashboard, audit history, allowlist editor
+- Cost tracking: per-project token usage, daily bar chart
+- Nav bar: live uptime badge, today's cost, pending approval count, v5.0 version
 
-### Phase 3: Open Source Release
-- install.sh wizard (interactive setup for any user)
-- Docker deployment (one-liner for server)
-- Repo restructure (no hardcoded paths, config templates)
-- Full documentation (setup, config, personas, security, dashboard)
+### Phase 3: Open Source Release ✅
+- install.sh wizard: interactive setup (name, bot token, deps check, install all)
+- Docker: Dockerfile (multi-stage) + docker-compose.yml with named volumes
+- Config templates: .env.example, projects.example.json, access.example.json
+- Zero hardcoded paths: all use homedir(), dynamic API home field
+- Full docs: README, SETUP, PERSONAS, SECURITY, DASHBOARD (30+ API endpoints)
 
 ## v6.0 — Claude Code as a Service
 
