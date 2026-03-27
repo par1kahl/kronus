@@ -56,10 +56,17 @@ test-results/
 coverage/
 .nyc_output/
 
-# Kronus data
-data/project-summaries/*.json
-data/session-log.yaml
+# Kronus user data (not distributed)
+data/
 .env
 .claude/agent-memory*/
+.claude/agent-memory-local/
+.claude/settings.local.json
 *.bak
 scripts/hooks/*.log
+
+# Daemon build artifacts
+daemon/node_modules/
+daemon/dashboard/node_modules/
+daemon/dashboard/dist/
+daemon/.next/
