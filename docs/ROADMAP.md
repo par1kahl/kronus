@@ -119,91 +119,72 @@
 - `/drive <file>` and `/share <file> <email>` commands ready
 - Mirrors local paths to Kronus/ folder in Drive
 
-## v4.4 — Google Drive + Dashboard UI
+## v4.4 — Personas, Scope Guard & Dashboard Skeleton ✅
 
-### Google Drive Setup & Testing
-- Set up GCP service account, enable Drive API
-- Create Kronus/ folder, share with service account
-- Test `/drive` and `/share` commands end-to-end
-- Auto-upload docs/proposals when requested from Telegram
+### Per-Project Persona System ✅
+- `/persona set <name>` — interactive 3-step setup (style → language → responsibilities)
+- `/persona edit`, `/persona clear`, `/persona` (view status)
+- Generates `.claude/rules/persona.md` — Claude reads it automatically
+- Persona step integrated into `/setup` flow (skippable)
+- Persona shown in `/status`, `/help`, `/menu`
+- Auto-detects existing personas in CLAUDE.md (chotu, yolo)
+- Privacy isolation: each persona scoped to project directory
 
-### Daemon Dashboard UI
+### Scope Guard ✅
+- PreToolUse hook blocks Read/Glob/Grep/Edit/Write outside project directory
+- File-based IPC: hook writes approval request, polls for decision (120s timeout)
+- Daemon watches approval dir, sends Telegram inline buttons to admin DM
+- Three options: Approve Once / Always Allow Dir / Deny
+- Per-project allowlist: `.claude/scope-allowlist.json`
+- Only activates in daemon mode — terminal sessions unaffected
+- Case-insensitive path matching for macOS APFS
 
-### Web Dashboard for Daemon Monitoring
-- Local web UI (localhost) showing real-time daemon state
-- Live view of active sessions: which groups, which projects, running/idle
-- Session logs: see what Claude is doing per project (tool calls, responses)
-- Token usage tracking per project/session (cost visibility)
-- projects.json editor — add/remove/configure projects from the UI
-- access.json editor — manage who can message the bot
-- Daemon controls: start/stop/restart, view logs
-- Tech: lightweight (Hono/Elysia + HTMX or simple React), served by the daemon process itself
+### Dashboard Skeleton ✅
+- React + Tailwind, black/white minimalist design
+- Served by daemon on localhost:8420
+- Pages: Overview, Sessions, Projects, Logs
+- API endpoints: /api/status, /api/sessions, /api/projects, /api/access, /api/logs, /api/transcripts
+- Project config editor (permissionMode, allowedTools)
+- Session controls (stop, reset)
 
-## v4.5 — Business Automation & Integrations
+### Inline Photo/Document Delivery ✅
+- Auto-detects image files written by Claude (Write tool_use tracking)
+- Also regex-matches file paths in response text
+- Sends .png/.jpg/.webp as inline photos, other files as documents
+- onFileSend callback properly wired through SessionManager → PersistentSession
 
-### Proposal Context System
-- Store past proposals, client preferences, project templates in second-brain
-- `/upwork-proposal` pulls from past successful proposals for similar jobs
-- Learn and adapt to user's writing style over time
-- Template library for different project types (RAG, full-stack, consulting)
+### Bug Fixes ✅
+- Fixed migration handler swallowing all bot commands (missing `next()`)
+- Debug logging for gate rejections and collaborator mode ignores
+- Case-insensitive scope guard for macOS filesystem
 
-### Google Calendar Sync
-- Todos and deadlines from meeting-notes auto-added to Google Calendar
-- Daily briefing pulls from calendar for today's schedule
-- Invoice due dates added to calendar
-- Requires Google Calendar MCP server (community: @alanxchen/google-workspace-mcp)
+### Google Drive Module (built, needs GCP setup to test)
+- `google-drive.ts` — service account auth, upload, share
+- `/drive <file>` and `/share <file> <email>` commands ready
 
-### Lead Pipeline
-- `/lead-qualify` scores flow into a tracking system (Linear or Notion)
-- Follow-up reminders via Telegram ("You qualified lead X 3 days ago — follow up?")
-- Win/loss tracking for proposal success rate
+## v5.0 — Personal AI + Dashboard + Open Source
 
-## v4.6 — Open Source Onboarding (Share Kronus)
+### Phase 1: Personal Kronus DM — Cross-Session Memory & Admin Hub
+- Parik's DM as personal assistant with cross-project memory
+- Memory extraction from all sessions (decisions, todos, people, state)
+- Daily briefing DM (morning summary across all projects)
+- Admin commands in DM (/projects, /approve, /todos, /memory search)
+- Personal journal (ideas, thoughts, notes in ~/second-brain/kronus/)
 
-### Self-Setup for Anyone
-**Problem:** Kronus is hardcoded for Par1k's setup — paths, bot token, project structure. A friend or team member can't clone the repo and get their own Kronus running.
-**Solution:** A guided onboarding flow that sets up Kronus from scratch for any user.
+### Phase 2: Dashboard v2 — Full Control Panel
+- Live session viewer (real-time tool calls, responses, token usage)
+- Persona manager (create/edit/preview from dashboard)
+- Scope & security panel (approve/deny from dashboard, audit log)
+- Cost tracking (per-project token usage, daily/weekly graphs)
+- UX polish (responsive, notifications, new pages)
 
-#### One-Command Install
-```bash
-git clone https://github.com/par1kahl/claude-kronus.git
-cd claude-kronus && ./scripts/install.sh
-```
-- Interactive setup wizard: bot token, name, first project
-- Auto-creates `~/.claude/` structure, daemon, configs
-- No hardcoded paths or user-specific assumptions
+### Phase 3: Open Source Release
+- install.sh wizard (interactive setup for any user)
+- Docker deployment (one-liner for server)
+- Repo restructure (no hardcoded paths, config templates)
+- Full documentation (setup, config, personas, security, dashboard)
 
-#### Onboarding Flow
-1. **Bot setup:** Paste Telegram bot token → saved to `.env`
-2. **Name your Kronus:** Choose a name (default: "Kronus") — used in messages
-3. **First project:** Select a directory or create one
-4. **First group:** Instructions to create Telegram group + add bot
-5. **Test:** Send a message → verify it works
-
-#### Repo Structure for Distribution
-- Separate user config from system code (no user data in git)
-- `config.example.json` templates for projects, access, MCP
-- `.env.example` for tokens
-- All paths relative or configurable
-- README with step-by-step setup guide
-- Docker option for zero-dependency install
-
-#### What Stays Personal (not in repo)
-- Bot token (`.env`)
-- `access.json` (who can message)
-- `projects.json` (which projects mapped)
-- `session-history.json`
-- `transcripts/`
-- `google-drive-key.json`
-
-#### What Ships in Repo
-- All skills (19+), agents (10), rules, teams
-- Daemon source code (kronus-daemon repo)
-- Scripts (install, daemon management)
-- MCP config templates
-- Documentation
-
-## v5.0 — Claude Code as a Service
+## v6.0 — Claude Code as a Service
 
 ### Remote/Server Deployment
 - Run the daemon + Claude Code on a remote server (VPS/cloud)
@@ -217,6 +198,7 @@ cd claude-kronus && ./scripts/install.sh
 - Deploy via Docker or systemd service
 
 ## Future Ideas (Unscheduled)
+- Business automation: proposal context system, lead pipeline, calendar sync
 - Brave Search API integration (when free tier available)
 - GitHub token with fine-grained scopes for PR automation
 - Notion MCP for knowledge base management
