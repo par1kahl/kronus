@@ -1,0 +1,45 @@
+# Kronus v5.0 — Docker Compose
+#
+# Quick start:
+#   1. Clone daemon: git clone https://github.com/par1kahl/kronus-daemon.git daemon
+#   2. Create .env:  cp config/.env.example .env  (add your bot token + API key)
+#   3. Run:          docker-compose up -d
+#   4. Dashboard:    http://localhost:8420
+#
+# Data persists in ./data/ directory
+
+services:
+  kronus:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kronus
+    restart: unless-stopped
+    ports:
+      - "8420:8420"
+    env_file:
+      - .env
+    volumes:
+      # Persistent state (sessions, transcripts, configs, memory)
+      - kronus-telegram:/root/.claude/channels/telegram
+      - kronus-brain:/root/second-brain
+
+      # Mount your project directories for Claude to work on
+      # Uncomment and edit these:
+      # - /path/to/project1:/projects/project1
+      # - /path/to/project2:/projects/project2
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8420/api/status"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  kronus-telegram:
+  kronus-brain:
