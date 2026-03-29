@@ -74,3 +74,8 @@ daemon/.next/
 # Daemon audit artifacts (belong in daemon repo)
 daemon-audit-scripts/
 daemon-audit-src/
+
+# Hub build artifacts (v5.3+)
+hub/node_modules/
+connect/node_modules/
+demo-apps/*/node_modules/
