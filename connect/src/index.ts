@@ -10,6 +10,14 @@ export {
   getKronusDir,
 } from "./identity.js";
 
+export {
+  getAccessToken,
+  refreshAccessToken,
+  onTokenRefreshed,
+} from "./token-manager.js";
+
+export { RelayClient, type ConnectionState } from "./relay-client.js";
+
 export async function getStatus(): Promise<Record<string, unknown>> {
   const { loadIdentity } = await import("./identity.js");
   const identity = await loadIdentity();
