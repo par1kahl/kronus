@@ -57,30 +57,38 @@ describe("kronus CLI", () => {
   });
 
   // ------------------------------------------------------------------
+  // Implemented commands (connect, disconnect, status)
+  // These now have real implementations — test behavior, not stubs
+  // ------------------------------------------------------------------
+
+  describe("disconnect command", () => {
+    it("should output not connected when no identity exists", async () => {
+      // Act — disconnect with no identity.json should say not connected
+      const output = await runCli("disconnect");
+
+      // Assert
+      expect(output).toContain("Not connected");
+    });
+  });
+
+  describe("status command", () => {
+    it("should output not connected when no identity exists", async () => {
+      // Act
+      const output = await runCli("status");
+
+      // Assert
+      expect(output).toContain("Not connected");
+    });
+  });
+
+  // Note: 'kronus connect' requires interactive readline input so it cannot
+  // be tested as a subprocess here. Integration tests cover the connect flow.
+
+  // ------------------------------------------------------------------
   // Not-yet-implemented commands
   // ------------------------------------------------------------------
 
   const NOT_IMPLEMENTED = "Not yet implemented";
-
-  describe("connect command", () => {
-    it('should output "Not yet implemented"', async () => {
-      // Act
-      const output = await runCli("connect");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
-    });
-  });
-
-  describe("disconnect command", () => {
-    it('should output "Not yet implemented"', async () => {
-      // Act
-      const output = await runCli("disconnect");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
-    });
-  });
 
   describe("apps command", () => {
     it('should output "Not yet implemented"', async () => {
@@ -116,16 +124,6 @@ describe("kronus CLI", () => {
     it('should output "Not yet implemented"', async () => {
       // Act
       const output = await runCli("usage");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
-    });
-  });
-
-  describe("status command", () => {
-    it('should output "Not yet implemented"', async () => {
-      // Act
-      const output = await runCli("status");
 
       // Assert
       expect(output).toContain(NOT_IMPLEMENTED);

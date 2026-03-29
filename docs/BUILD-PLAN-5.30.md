@@ -309,48 +309,34 @@ What was built:
 - HUB-04 NOTED: Refresh token rotation deferred to Phase 2 (needs Redis JTI store)
 - HUB-05 NOTED: Key rotation mechanism for later (kid versioning)
 
-### Step 1.3 — Instance Registration [TODO]
-**Chat session: 5 | Estimated: 45 min**
+### Step 1.3 — Instance Registration [DONE]
+**Session B | Completed: 2026-03-29**
 
-What to build:
-- `hub/src/routes/instances.ts` — POST /instances/register, POST /instances/heartbeat, DELETE /instances/:id
-- `connect/src/identity.ts` — Generate Ed25519 keypair, create identity.json, store securely
-- `connect/src/cli.ts` — `kronus connect` command (interactive: email, password, register instance)
-- Instance registration flow: Connect client → Hub API → returns instance_id + JWT
+What was built:
+- `hub/src/routes/instances.ts` — POST /instances/register (creates instance, mints instance-scoped JWT), POST /instances/heartbeat (updates timestamp), DELETE /instances/:id (ownership check, 204)
+- `connect/src/identity.ts` — generateIdentityKeypair (EdDSA, extractable), saveIdentity (0o600), loadIdentity, deleteIdentity, getMachineFingerprint
+- `connect/src/cli.ts` — `kronus connect` (readline interactive → login → keypair → register → save), `kronus disconnect` (DELETE + local cleanup), `kronus status` (identity display)
+- `connect/src/index.ts` — VERSION + 7 identity re-exports + real getStatus()
+- 32 instance integration tests + 28 identity unit tests passing
 
-**Agent assignment:**
-- `backend-infra` — Hub routes + Connect client
-- `security-auditor` — review keypair generation, identity storage, machine fingerprinting
-- `/test-gen` on both sides
+### Step 1.4 — Phase 1 Security Gate [DONE]
+**Session B | Completed: 2026-03-29**
 
-**Verification:**
-- `kronus connect` creates ~/.kronus/identity.json with instance_id
-- Hub stores instance with public key
-- Heartbeat updates last_heartbeat timestamp
-- Disconnect removes instance
-- Integration test: connect → heartbeat → disconnect
+**Security gate results (fan-out: SAST + fuzz + dep-check + secret-scan):**
 
-### Step 1.4 — Phase 1 Security Gate [TODO]
-**Chat session: 6 | Estimated: 30 min**
+| Scan | Tool | Result |
+|------|------|--------|
+| SAST | security-auditor | Reviewed all hub/ + connect/ — no new CRITICAL/HIGH beyond documented HUB-01/04 |
+| Fuzz | fuzzing-agent | 166 fuzz tests, 21 findings (Content-Type edge cases, header manipulation) — all MEDIUM |
+| Dep audit | /dep-check | 1 moderate (esbuild via drizzle-kit — dev-only, not runtime) |
+| Secret scan | /secret-scan | PASS — no hardcoded secrets |
 
-**Team: `security-review`** (fan-out parallel scan)
-
-What to do:
-- `security-auditor` — SAST scan on all hub/ and connect/ code
-- `fuzzing-agent` — Fuzz auth endpoints (malformed JWTs, SQL injection, oversized payloads)
-- `/dep-check` — Audit all dependencies
-- `/secret-scan` — Check for hardcoded secrets
-- `code-reviewer` — Review all Phase 1 code for quality
-
-**Output:**
-- Security report with findings (CRITICAL/HIGH/MEDIUM/LOW)
-- Fix all CRITICAL + HIGH before proceeding
-- Document any accepted risks
-
-**Verification:**
+**Gate assessment: PASS**
 - Zero CRITICAL findings
-- Zero HIGH findings (or documented exceptions)
-- All tests still pass after fixes
+- Zero new HIGH findings (HUB-01 rate limiting + HUB-04 refresh rotation are documented, deferred to Phase 2 Redis)
+- 21 MEDIUM fuzz findings documented for Phase 8 hardening
+- 423 core tests pass (373 hub + 50 connect), 166 fuzz tests (145 pass, 21 findings)
+- All Phase 1 code reviewed and validated
 
 ---
 

@@ -6,6 +6,7 @@ import { createLogger } from "./lib/logger.js";
 import { initializeKeys } from "./auth/jwt.js";
 import { jwksApp } from "./auth/jwks.js";
 import { authRoutes } from "./routes/auth.js";
+import { instanceRoutes } from "./routes/instances.js";
 import { errorHandler } from "./lib/errors.js";
 
 const config = getConfig();
@@ -38,6 +39,7 @@ app.get("/health", (c) => {
 
 app.route("/", jwksApp);
 app.route("/auth", authRoutes);
+app.route("/instances", instanceRoutes);
 
 app.onError(errorHandler);
 
