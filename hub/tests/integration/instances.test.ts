@@ -32,17 +32,34 @@ import { mock } from "bun:test";
 
 type MockRow = Record<string, unknown>;
 
-let _selectReturn: MockRow[] = [];
+let _selectReturns: MockRow[][] = [];
+let _selectCallIndex = 0;
 let _insertReturn: MockRow[] = [];
 let _updateCalled = false;
 let _deleteReturn: MockRow[] = [];
 
 // SELECT chain: db.select().from().where().limit()
-const mockSelectBuilder = {
-  from: () => mockSelectBuilder,
-  where: () => mockSelectBuilder,
-  limit: () => Promise.resolve(_selectReturn),
+// Some queries use .limit(), others don't (e.g. count queries).
+// .where() and .limit() both resolve the current _selectReturns entry.
+// Using then() makes the builder thenable so await works on .where() directly.
+const createSelectBuilder = (): Record<string, unknown> => {
+  const builder: Record<string, unknown> = {
+    from: () => builder,
+    where: () => builder,
+    limit: () => {
+      const result = _selectReturns[_selectCallIndex] ?? [];
+      _selectCallIndex++;
+      return Promise.resolve(result);
+    },
+    then: (resolve: (v: MockRow[]) => void, reject?: (e: unknown) => void) => {
+      const result = _selectReturns[_selectCallIndex] ?? [];
+      _selectCallIndex++;
+      return Promise.resolve(result).then(resolve, reject);
+    },
+  };
+  return builder;
 };
+const mockSelectBuilder = createSelectBuilder();
 
 // INSERT chain: db.insert().values().returning()
 const mockInsertBuilder = {
@@ -174,6 +191,19 @@ function mockDeleteReturns(rows: MockRow[]): void {
   _deleteReturn = rows;
 }
 
+function mockSelectSequence(...results: MockRow[][]): void {
+  _selectReturns = results;
+  _selectCallIndex = 0;
+}
+
+// Convenience: set up register path mocks (user lookup + instance count)
+function mockRegisterSelects(userPlan = "free", instanceCount = 0): void {
+  mockSelectSequence(
+    [{ id: TEST_USER_ID, plan: userPlan }],     // user lookup
+    [{ count: instanceCount }],                  // instance count
+  );
+}
+
 // ---------------------------------------------------------------------------
 // 6. Global setup
 // ---------------------------------------------------------------------------
@@ -187,7 +217,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   // Reset all mock state between tests so tests are fully isolated
-  _selectReturn = [];
+  _selectReturns = [];
+  _selectCallIndex = 0;
   _insertReturn = [];
   _updateCalled = false;
   _deleteReturn = [];
@@ -201,6 +232,7 @@ describe("POST /instances/register — happy path", () => {
   it("returns 201 with instance and access_token when authenticated", async () => {
     // Arrange
     const token = await makeUserToken();
+    mockRegisterSelects();
     mockInsertReturns([makeInstance()]);
 
     // Act
@@ -222,6 +254,7 @@ describe("POST /instances/register — happy path", () => {
   it("response body contains a 3-part JWT access_token", async () => {
     // Arrange
     const token = await makeUserToken();
+    mockRegisterSelects();
     mockInsertReturns([makeInstance()]);
 
     // Act
@@ -241,6 +274,7 @@ describe("POST /instances/register — happy path", () => {
   it("the returned access_token payload contains the registered instance_id", async () => {
     // Arrange
     const token = await makeUserToken();
+    mockRegisterSelects();
     mockInsertReturns([makeInstance({ id: "krn_inst_specific001" })]);
 
     // Act
@@ -262,6 +296,7 @@ describe("POST /instances/register — happy path", () => {
   it("the returned access_token sub claim matches the authenticated user", async () => {
     // Arrange
     const token = await makeUserToken(TEST_USER_ID);
+    mockRegisterSelects();
     mockInsertReturns([makeInstance()]);
 
     // Act
@@ -282,6 +317,7 @@ describe("POST /instances/register — happy path", () => {
   it("instance object in response contains id, user_id, status, and created_at", async () => {
     // Arrange
     const token = await makeUserToken();
+    mockRegisterSelects();
     mockInsertReturns([makeInstance()]);
 
     // Act
@@ -304,6 +340,7 @@ describe("POST /instances/register — happy path", () => {
   it("accepts optional fields: machine_fingerprint, kronus_version, os", async () => {
     // Arrange
     const token = await makeUserToken();
+    mockRegisterSelects();
     mockInsertReturns([makeInstance()]);
 
     // Act

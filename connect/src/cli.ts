@@ -94,7 +94,7 @@ program
           process.exit(1);
         }
 
-        registerData = await registerRes.json() as { instance: { id: string; registered_at: string }; access_token: string };
+        registerData = await registerRes.json() as { instance: { id: string; created_at?: string }; access_token: string };
       } catch (err) {
         console.error(`Instance registration failed: ${err instanceof Error ? err.message : String(err)}`);
         rl.close();
@@ -111,7 +111,7 @@ program
         private_key: keys.privateKey,
         access_token: newAccessToken,
         refresh_token,
-        registered_at: instance.registered_at,
+        registered_at: instance.created_at ?? new Date().toISOString(),
         user_id: user.id,
       };
 
