@@ -63,6 +63,23 @@ mock.module("../../src/db/index.js", () => ({
   sql: {},
 }));
 
+// Mock Redis for rate limiting (auth routes now call checkRateLimit)
+const mockRedis = {
+  incr: () => Promise.resolve(1),
+  expire: () => Promise.resolve(1),
+  get: () => Promise.resolve(null),
+  set: () => Promise.resolve("OK"),
+  setex: () => Promise.resolve("OK"),
+  del: () => Promise.resolve(1),
+  pipeline: () => ({ incr: () => mockRedis, expire: () => mockRedis, incrby: () => mockRedis, exec: () => Promise.resolve([]) }),
+  status: "ready",
+};
+mock.module("../../src/lib/redis.js", () => ({
+  getRedis: () => mockRedis,
+  closeRedis: () => Promise.resolve(),
+  isRedisReady: () => true,
+}));
+
 // ---------------------------------------------------------------------------
 // 3. Static imports — safe to import after env vars and mocks are in place
 // ---------------------------------------------------------------------------

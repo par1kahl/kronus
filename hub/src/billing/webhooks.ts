@@ -20,6 +20,10 @@ export const webhookRoutes = new Hono();
 
 webhookRoutes.post("/webhooks", async (c) => {
   if (!isStripeConfigured()) {
+    const config = getConfig();
+    if (config.NODE_ENV === "production") {
+      return c.json({ error: "Billing not configured" }, 503);
+    }
     return c.json({ received: true, mode: "stub" }, 200);
   }
 

@@ -73,6 +73,12 @@ mock.module("../../src/db/index.js", () => ({
   sql: {},
 }));
 
+mock.module("../../src/lib/redis.js", () => ({
+  getRedis: () => ({ incr: () => Promise.resolve(1), expire: () => Promise.resolve(1), get: () => Promise.resolve(null), set: () => Promise.resolve("OK"), setex: () => Promise.resolve("OK"), del: () => Promise.resolve(1), pipeline: () => ({ incr: () => ({}), expire: () => ({}), incrby: () => ({}), exec: () => Promise.resolve([]) }), status: "ready" }),
+  closeRedis: () => Promise.resolve(),
+  isRedisReady: () => true,
+}));
+
 // ---------------------------------------------------------------------------
 // 3. Static imports (after mocks)
 // ---------------------------------------------------------------------------

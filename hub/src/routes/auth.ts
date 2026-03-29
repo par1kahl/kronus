@@ -11,9 +11,14 @@ import {
 import {
   BadRequestError,
   ConflictError,
+  RateLimitError,
   UnauthorizedError,
 } from "../lib/errors.js";
+import { checkRateLimit } from "../lib/rate-limit.js";
+import { createLogger } from "../lib/logger.js";
 import type { JWTPayload } from "jose";
+
+const logger = createLogger("auth");
 
 // ---------------------------------------------------------------------------
 // Timing-safe dummy hash — pre-computed at startup for login anti-enumeration
@@ -131,6 +136,12 @@ const authRoutes = new Hono();
 
 // POST /auth/register
 authRoutes.post("/register", async (c) => {
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const rl = await checkRateLimit(`auth:register:${ip}`, 3, 3600);
+  if (!rl.allowed) {
+    throw new RateLimitError("Too many registration attempts");
+  }
+
   const body = await c.req.json<unknown>();
   const { email, name, password } = validateRegisterBody(body);
 
@@ -172,11 +183,19 @@ authRoutes.post("/register", async (c) => {
 
   const refresh_token = await signRefreshToken(user.id);
 
+  logger.info("auth:register_success", { user_id: user.id, email: user.email });
+
   return c.json({ user, access_token, refresh_token }, 201);
 });
 
 // POST /auth/login
 authRoutes.post("/login", async (c) => {
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const rl = await checkRateLimit(`auth:login:${ip}`, 5, 60);
+  if (!rl.allowed) {
+    throw new RateLimitError("Too many login attempts");
+  }
+
   const body = await c.req.json<unknown>();
   const { email, password } = validateLoginBody(body);
 
@@ -203,6 +222,7 @@ authRoutes.post("/login", async (c) => {
     : await verifyPassword(DUMMY_HASH, password);
 
   if (!user || !passwordOk) {
+    logger.info("auth:login_failed", { email });
     throw new UnauthorizedError(INVALID_MSG);
   }
 
@@ -216,6 +236,8 @@ authRoutes.post("/login", async (c) => {
 
   const refresh_token = await signRefreshToken(user.id);
 
+  logger.info("auth:login_success", { user_id: user.id });
+
   return c.json(
     {
       user: { id: user.id, email: user.email, name: user.name, plan: user.plan },
@@ -228,6 +250,12 @@ authRoutes.post("/login", async (c) => {
 
 // POST /auth/refresh
 authRoutes.post("/refresh", async (c) => {
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const rl = await checkRateLimit(`auth:refresh:${ip}`, 10, 60);
+  if (!rl.allowed) {
+    throw new RateLimitError("Too many refresh attempts");
+  }
+
   const body = await c.req.json<unknown>();
   const { refresh_token } = validateRefreshBody(body);
 
@@ -265,6 +293,8 @@ authRoutes.post("/refresh", async (c) => {
     app_access: [],
     scopes: ["read"],
   });
+
+  logger.info("auth:token_refresh", { user_id: userId });
 
   return c.json({ access_token }, 200);
 });

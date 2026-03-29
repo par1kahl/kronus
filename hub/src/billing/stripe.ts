@@ -63,6 +63,10 @@ export async function createCheckoutSession(
   }
 
   if (!isStripeConfigured()) {
+    const config = getConfig();
+    if (config.NODE_ENV === "production") {
+      throw new Error("Billing not configured in production — set STRIPE_SECRET_KEY");
+    }
     logger.info("Stripe not configured — returning stub checkout session", { userId, plan });
     return { url: `${successUrl}?session_id=stub_session`, sessionId: "stub_session" };
   }
@@ -89,6 +93,10 @@ export async function createCheckoutSession(
 
 export async function createPortalSession(customerId: string, returnUrl: string): Promise<string> {
   if (!isStripeConfigured()) {
+    const config = getConfig();
+    if (config.NODE_ENV === "production") {
+      throw new Error("Billing not configured in production — set STRIPE_SECRET_KEY");
+    }
     logger.info("Stripe not configured — returning stub portal URL", { customerId });
     return returnUrl;
   }

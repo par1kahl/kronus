@@ -5,6 +5,33 @@ import { getRedis } from "../lib/redis.js";
 import { createLogger } from "../lib/logger.js";
 import { isPrivateOrLocalUrl } from "./auth-middleware.js";
 
+// ---------------------------------------------------------------------------
+// Simple concurrency limiter — avoids importing p-limit or similar
+// ---------------------------------------------------------------------------
+
+async function pLimit<T>(tasks: Array<() => Promise<T>>, concurrency: number): Promise<PromiseSettledResult<T>[]> {
+  const results: PromiseSettledResult<T>[] = new Array(tasks.length);
+  let index = 0;
+
+  async function runNext(): Promise<void> {
+    while (index < tasks.length) {
+      const i = index++;
+      try {
+        const value = await tasks[i]();
+        results[i] = { status: "fulfilled", value };
+      } catch (reason) {
+        results[i] = { status: "rejected", reason };
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, () => runNext());
+  await Promise.all(workers);
+  return results;
+}
+
+const MAX_CONCURRENT_CHECKS = 20;
+
 const logger = createLogger("health-check");
 
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
@@ -64,17 +91,11 @@ async function runHealthChecks(): Promise<void> {
 
   logger.debug("Running health checks", { app_count: checkable.length });
 
-  // Parallel checks — one failure must not block others
-  const results = await Promise.allSettled(
-    checkable.map((app) =>
-      checkAppHealth(
-        app.id,
-        app.slug,
-        app.developer_mcp_url as string,
-        app.status
-      )
-    )
+  // Concurrency-capped checks — one failure must not block others
+  const tasks = checkable.map(
+    (app) => () => checkAppHealth(app.id, app.slug, app.developer_mcp_url as string, app.status)
   );
+  const results = await pLimit(tasks, MAX_CONCURRENT_CHECKS);
 
   const healthy = results.filter(
     (r) => r.status === "fulfilled" && r.value === true
