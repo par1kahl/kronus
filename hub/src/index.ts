@@ -8,6 +8,9 @@ import { jwksApp } from "./auth/jwks.js";
 import { authRoutes } from "./routes/auth.js";
 import { instanceRoutes } from "./routes/instances.js";
 import { errorHandler } from "./lib/errors.js";
+import { relayWebSocket, handleRelayUpgrade } from "./relay/server.js";
+import { startMeteringFlush, stopMeteringFlush } from "./relay/metering.js";
+import { closeRedis } from "./lib/redis.js";
 
 const config = getConfig();
 const logger = createLogger("hub");
@@ -49,10 +52,50 @@ if (import.meta.main) {
 
   const server = Bun.serve({
     port: config.PORT,
-    fetch: app.fetch,
+    async fetch(req, server) {
+      // WebSocket upgrade requests must be intercepted before Hono sees them.
+      // handleRelayUpgrade returns:
+      //   null      — not /relay/connect, fall through to Hono
+      //   Response  — auth/protocol error, return directly
+      //   undefined — upgrade succeeded, Bun owns the socket (return nothing)
+      const upgradeResult = await handleRelayUpgrade(req, server);
+
+      if (upgradeResult === null) {
+        // Not a relay path — let Hono handle it
+        return app.fetch(req);
+      }
+
+      if (upgradeResult === undefined) {
+        // Upgrade accepted — Bun expects no Response from the fetch handler.
+        // TypeScript requires a return value; cast through unknown to satisfy it.
+        return undefined as unknown as Response;
+      }
+
+      // Auth error or upgrade failure — return the error Response directly
+      return upgradeResult;
+    },
+    websocket: relayWebSocket,
   });
 
-  logger.info("Kronus Hub started", { port: server.port, env: config.NODE_ENV });
+  // Background flush writes accumulated metering data to Postgres every minute
+  startMeteringFlush();
+
+  logger.info("Kronus Hub started", {
+    port: server.port,
+    env: config.NODE_ENV,
+    relay: "enabled",
+  });
+
+  // Graceful shutdown — drain metering, close Redis, then stop the HTTP/WS server
+  const shutdown = async (signal: string): Promise<void> => {
+    logger.info("Shutting down", { signal });
+    stopMeteringFlush();
+    await closeRedis();
+    server.stop();
+  };
+
+  process.on("SIGTERM", () => { shutdown("SIGTERM").catch(() => process.exit(1)); });
+  process.on("SIGINT",  () => { shutdown("SIGINT").catch(() => process.exit(1)); });
 }
 
 export { app };
