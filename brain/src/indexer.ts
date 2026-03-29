@@ -135,6 +135,31 @@ export class Indexer {
     return true;
   }
 
+  // Second pass: try to resolve dangling links after all nodes are indexed
+  resolveDanglingLinks(): void {
+    const dangling = this.db
+      .query<{ source_id: number; target_text: string; context: string | null }, []>(
+        "SELECT source_id, target_text, context FROM dangling_links"
+      )
+      .all();
+
+    for (const d of dangling) {
+      const target = this.resolveWikilink(d.target_text);
+      if (target) {
+        this.db
+          .query<void, [number, number, string | null]>(
+            "INSERT OR IGNORE INTO edges (source_id, target_id, edge_type, context) VALUES (?, ?, 'wikilink', ?)"
+          )
+          .run(d.source_id, target.id, d.context);
+        this.db
+          .query<void, [number, string]>(
+            "DELETE FROM dangling_links WHERE source_id = ? AND target_text = ?"
+          )
+          .run(d.source_id, d.target_text);
+      }
+    }
+  }
+
   // Remove a file from the index (CASCADE removes edges + dangling_links)
   removeFile(absPath: string): void {
     const relPath = relative(this.brainRoot, absPath);
@@ -203,6 +228,9 @@ export class Indexer {
           removed++;
         }
       }
+
+      // Second pass: resolve dangling links now that all nodes exist
+      this.resolveDanglingLinks();
 
       // Update metadata counters
       const nodeCount = this.db
