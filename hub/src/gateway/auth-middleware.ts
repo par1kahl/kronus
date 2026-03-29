@@ -56,7 +56,7 @@ export interface GatewayVariables {
 const PRIVATE_IP_RE =
   /^(127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
-function isPrivateOrLocalUrl(urlString: string): boolean {
+export function isPrivateOrLocalUrl(urlString: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(urlString);

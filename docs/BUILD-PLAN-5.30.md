@@ -459,47 +459,33 @@ What to build:
 - Subscribe creates Stripe checkout (stubbed for now)
 - Pagination works correctly
 
-### Step 3.3 — Developer API [TODO]
-**Chat session: 13 | Estimated: 45 min**
+### Step 3.3 — Developer API [DONE]
+**Session B | Completed: 2026-03-29**
 
-What to build:
-- `hub/src/routes/developer.ts` — POST /developer/apps (submit), PUT /developer/apps/:id, POST /developer/apps/:id/versions, GET /developer/analytics, GET /developer/payouts
-- Manifest validation (kronus-app.json schema check)
-- MCP compliance test: Hub calls developer's MCP URL with tools/list to verify it responds
-- Asset upload: icon, screenshots → R2/S3
+What was built:
+- `hub/src/routes/developer.ts` — 5 endpoints:
+  - POST /developer/apps — submit with manifest validation (field checks, type-specific, semver) + MCP compliance test (10s timeout, SSRF guard) + slug uniqueness
+  - PUT /developer/apps/:id — update metadata (description, icon_url only), ownership check
+  - POST /developer/apps/:id/versions — publish version with semver validation, optional MCP retest
+  - GET /developer/analytics — usage stats aggregated by app (Drizzle sql + usage_events)
+  - GET /developer/payouts — payout history with summary totals
+- Exported `isPrivateOrLocalUrl` from gateway/auth-middleware.ts for SSRF reuse
+- 56 developer integration tests passing
 
-**Agent assignment:**
-- `backend-infra` — API implementation
-- `/manifest-validate` (NEW skill) — used in submit flow
+### Step 3.4 — Health Check System [DONE]
+**Session B | Completed: 2026-03-29**
 
-**Verification:**
-- Submit app with manifest → pending review
-- Update app metadata
-- Publish new version
-- Analytics endpoint returns mock data
-- Manifest validation rejects invalid manifests
-- MCP compliance test pings developer URL
-
-### Step 3.4 — Health Check System [TODO]
-**Chat session: 14 | Estimated: 30 min**
-
-What to build:
-- `hub/src/gateway/health-check.ts` — Background job that pings developer MCP URLs
-- Every 5 min: send JSON-RPC ping to each published app's developer_mcp_url
-- Track consecutive failures (Redis counter)
-- 3 failures → mark app "degraded" in DB
-- 10 failures → mark app "offline", stop routing traffic
-- Recovery: 1 success → mark back to "published"
-
-**Agent assignment:**
-- `backend-infra` — implementation
-- `/test-gen` on health-check
-
-**Verification:**
-- Healthy app stays "published"
-- Unhealthy app transitions: published → degraded → offline
-- Recovered app goes back to published
-- Health status visible in admin API
+What was built:
+- `hub/src/gateway/health-check.ts` — Background job:
+  - 5-minute interval, configurable
+  - Queries published + degraded apps with developer_mcp_url
+  - JSON-RPC ping { method: "ping" } with 10s timeout + redirect:error
+  - Redis failure counter (INCR on fail, DEL on success)
+  - 3 failures → "degraded", 10 → "offline", 1 success → "published" recovery
+  - SSRF guard reused from auth-middleware.ts
+  - Promise.allSettled for parallel probes
+- Wired into index.ts startup/shutdown lifecycle
+- 38 health-check unit tests passing
 
 ### Step 3.5 — Phase 2-3 Security Gate [TODO]
 **Chat session: 15 | Estimated: 45 min**

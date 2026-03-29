@@ -11,8 +11,10 @@ import { appRoutes } from "./routes/apps.js";
 import { errorHandler } from "./lib/errors.js";
 import { relayWebSocket, handleRelayUpgrade } from "./relay/server.js";
 import { startMeteringFlush, stopMeteringFlush } from "./relay/metering.js";
+import { startHealthCheck, stopHealthCheck } from "./gateway/health-check.js";
 import { closeRedis } from "./lib/redis.js";
 import { gatewayRoutes } from "./gateway/proxy.js";
+import { developerRoutes } from "./routes/developer.js";
 
 const config = getConfig();
 const logger = createLogger("hub");
@@ -24,6 +26,7 @@ app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024 }));
 app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
 app.use("/apps/*", bodyLimit({ maxSize: 32 * 1024 }));
 app.use("/mcp/*", bodyLimit({ maxSize: 256 * 1024 })); // HUB-48: 256KB for MCP JSON-RPC
+app.use("/developer/*", bodyLimit({ maxSize: 128 * 1024 })); // 128KB for manifests
 
 app.use("*", async (c, next) => {
   const start = Date.now();
@@ -50,6 +53,7 @@ app.route("/auth", authRoutes);
 app.route("/instances", instanceRoutes);
 app.route("/apps", appRoutes);
 app.route("/mcp", gatewayRoutes);
+app.route("/developer", developerRoutes);
 
 app.onError(errorHandler);
 
@@ -89,6 +93,9 @@ if (import.meta.main) {
   // Background flush writes accumulated metering data to Postgres every minute
   startMeteringFlush();
 
+  // Background health checker probes developer MCP servers every 5 minutes
+  startHealthCheck();
+
   logger.info("Kronus Hub started", {
     port: server.port,
     env: config.NODE_ENV,
@@ -98,6 +105,7 @@ if (import.meta.main) {
   // Graceful shutdown — drain metering, close Redis, then stop the HTTP/WS server
   const shutdown = async (signal: string): Promise<void> => {
     logger.info("Shutting down", { signal });
+    stopHealthCheck();
     stopMeteringFlush();
     await closeRedis();
     server.stop();
