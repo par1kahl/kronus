@@ -1,19 +1,27 @@
 export const VERSION = "5.3.0-dev";
 
-// These will be implemented in Phase 1-4
-
-export async function connectToHub(): Promise<void> {
-  throw new Error("Not yet implemented — coming in Phase 1");
-}
-
-export async function disconnectFromHub(): Promise<void> {
-  throw new Error("Not yet implemented — coming in Phase 1");
-}
+export {
+  generateIdentityKeypair,
+  saveIdentity,
+  loadIdentity,
+  deleteIdentity,
+  getMachineFingerprint,
+  getIdentityPath,
+  getKronusDir,
+} from "./identity.js";
 
 export async function getStatus(): Promise<Record<string, unknown>> {
+  const { loadIdentity } = await import("./identity.js");
+  const identity = await loadIdentity();
+  if (!identity) {
+    return { connected: false, version: VERSION, message: "Not connected to Kronus Hub" };
+  }
   return {
-    connected: false,
+    connected: true,
     version: VERSION,
-    message: "Connect SDK initialized but not connected",
+    instance_id: identity.instance_id,
+    hub_url: identity.hub_url,
+    user_id: identity.user_id,
+    registered_at: identity.registered_at,
   };
 }
