@@ -1,11 +1,13 @@
 import { Hono } from "hono";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { JWTPayload } from "jose";
 import { db } from "../db/index.js";
-import { instances } from "../db/schema.js";
+import { instances, users } from "../db/schema.js";
 import { signAccessToken } from "../auth/jwt.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { BadRequestError, NotFoundError } from "../lib/errors.js";
+
+const MAX_INSTANCES: Record<string, number> = { free: 1, pro: 5, enterprise: 50 };
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -29,13 +31,19 @@ function validateRegisterBody(body: unknown): RegisterBody {
     throw new BadRequestError("public_key is required and must be a non-empty string");
   }
 
-  const result: RegisterBody = {
-    public_key: raw["public_key"].trim(),
-  };
+  const publicKey = raw["public_key"].trim();
+  if (publicKey.length > 4096) {
+    throw new BadRequestError("public_key exceeds maximum length (4096)");
+  }
+
+  const result: RegisterBody = { public_key: publicKey };
 
   if (raw["machine_fingerprint"] !== undefined) {
     if (typeof raw["machine_fingerprint"] !== "string") {
       throw new BadRequestError("machine_fingerprint must be a string");
+    }
+    if (raw["machine_fingerprint"].length > 256) {
+      throw new BadRequestError("machine_fingerprint exceeds maximum length (256)");
     }
     result.machine_fingerprint = raw["machine_fingerprint"];
   }
@@ -44,12 +52,18 @@ function validateRegisterBody(body: unknown): RegisterBody {
     if (typeof raw["kronus_version"] !== "string") {
       throw new BadRequestError("kronus_version must be a string");
     }
+    if (raw["kronus_version"].length > 32) {
+      throw new BadRequestError("kronus_version exceeds maximum length (32)");
+    }
     result.kronus_version = raw["kronus_version"];
   }
 
   if (raw["os"] !== undefined) {
     if (typeof raw["os"] !== "string") {
       throw new BadRequestError("os must be a string");
+    }
+    if (raw["os"].length > 64) {
+      throw new BadRequestError("os exceeds maximum length (64)");
     }
     result.os = raw["os"];
   }
@@ -114,6 +128,33 @@ instanceRoutes.post("/register", async (c) => {
     throw new BadRequestError("Token is missing sub claim");
   }
 
+  // HUB-13: Re-fetch user from DB for authoritative plan (never trust JWT claims for entitlements)
+  const userRows = await db
+    .select({ id: users.id, plan: users.plan })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  const user = userRows[0];
+  if (!user) {
+    throw new BadRequestError("User not found");
+  }
+
+  // HUB-12: Enforce plan-based instance cap
+  const countResult = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(instances)
+    .where(and(eq(instances.user_id, userId), eq(instances.status, "active")));
+
+  const currentCount = countResult[0]?.count ?? 0;
+  const cap = MAX_INSTANCES[user.plan] ?? 1;
+
+  if (currentCount >= cap) {
+    throw new BadRequestError(
+      `Instance limit reached for ${user.plan} plan (max ${cap})`
+    );
+  }
+
   const inserted = await db
     .insert(instances)
     .values({
@@ -135,15 +176,14 @@ instanceRoutes.post("/register", async (c) => {
     throw new Error("Instance insert returned no rows");
   }
 
-  // Sign a new access token that carries the instance_id alongside the user's
-  // existing plan and capabilities from the current JWT.
+  // Sign instance-scoped token with authoritative plan from DB
   const access_token = await signAccessToken({
     sub: userId,
     instance_id: instance.id,
-    plan: (jwtUser["plan"] as string) ?? "free",
-    capabilities: (jwtUser["capabilities"] as string[]) ?? ["apps:install"],
-    app_access: (jwtUser["app_access"] as string[]) ?? [],
-    scopes: (jwtUser["scopes"] as string[]) ?? ["read"],
+    plan: user.plan,
+    capabilities: ["apps:install"],
+    app_access: [],
+    scopes: ["read"],
   });
 
   return c.json({ instance, access_token }, 201);

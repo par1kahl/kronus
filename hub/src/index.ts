@@ -16,6 +16,7 @@ const app = new Hono();
 
 app.use("*", secureHeaders());
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024 }));
+app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
 
 app.use("*", async (c, next) => {
   const start = Date.now();
