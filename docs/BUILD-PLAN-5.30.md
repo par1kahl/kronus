@@ -276,50 +276,38 @@ What was built:
 
 **Goal:** Users can register, login, get JWTs. Kronus instances can register and authenticate.
 
-### Step 1.1 — JWT Infrastructure [TODO]
-**Chat session: 3 | Estimated: 45 min**
+### Step 1.1 — JWT Infrastructure [DONE]
+**Session A | Completed: 2026-03-29**
 
-What to build:
-- `hub/src/auth/jwt.ts` — Ed25519 key generation, JWT sign/verify using `jose` library
-- `hub/src/auth/jwks.ts` — JWKS endpoint handler (serves public key)
-- Key storage: generate keypair on first boot, store in `.env` or file
-- JWT claims structure (iss, sub, aud, exp, instance_id, plan, capabilities, app_access)
-- Token refresh logic (short access token → long refresh token)
+What was built:
+- `hub/src/auth/jwt.ts` — Ed25519 key management (jose), signAccessToken (full claims: sub, plan, capabilities, app_access, scopes, iss, aud), signRefreshToken (30d), verifyToken, auto-generate ephemeral keys in dev
+- `hub/src/auth/jwks.ts` — GET /.well-known/jwks.json endpoint
+- Keys: base64url-encoded JWK JSON in env vars, ephemeral fallback for dev
+- Access token: 1h expiry, Refresh token: 30d expiry
+- 26 JWT unit tests passing
 
-**Agent assignment:**
-- `backend-infra` — implementation
-- `security-auditor` — review key management, token claims, expiry settings
-- `/test-gen` on jwt.ts
+### Step 1.2 — User Auth Routes [DONE]
+**Session A | Completed: 2026-03-29**
 
-**Verification:**
-- Generate keypair → sign JWT → verify JWT → extract claims
-- JWKS endpoint returns valid JWK
-- Expired tokens rejected
-- Invalid signatures rejected
-- Tests: 10+ test cases covering happy path + edge cases
+What was built:
+- `hub/src/auth/passwords.ts` — Argon2 hash/verify with OWASP-compliant params (19 MiB memoryCost)
+- `hub/src/routes/auth.ts` — POST /auth/register, /auth/login, /auth/refresh with full validation
+- `hub/src/lib/errors.ts` — AppError hierarchy (400/401/404/409/429) + Hono errorHandler middleware
+- `hub/src/middleware/auth.ts` — requireAuth + optionalAuth Hono middlewares
+- Wired into index.ts: JWKS, auth routes, error handler, secureHeaders, bodyLimit (64KB auth)
+- 14 password tests + 33 error tests + 34 integration tests passing
 
-### Step 1.2 — User Auth Routes [TODO]
-**Chat session: 4 | Estimated: 45 min**
-
-What to build:
-- `hub/src/auth/passwords.ts` — Argon2 hash/verify
-- `hub/src/routes/auth.ts` — POST /auth/register, POST /auth/login, POST /auth/refresh
-- Input validation (email format, password strength, rate limiting)
-- Error responses (structured JSON errors)
-- `hub/src/lib/errors.ts` — Error types + handler middleware
-
-**Agent assignment:**
-- `backend-infra` — route implementation
-- `security-auditor` — review auth flow (timing attacks, enumeration, rate limits)
-- `/test-gen` on auth routes
-- `/test-run` after
-
-**Verification:**
-- Register → Login → Get JWT → Refresh → Use protected route
-- Password hashing uses Argon2 (not bcrypt/SHA)
-- Rate limiting on auth endpoints (5 attempts/min)
-- Invalid inputs return 400 with descriptive errors
-- Integration test: full auth flow
+**Security audit (11 findings — 4 HIGH, 5 MEDIUM, 2 LOW):**
+- HUB-02 FIXED: Replaced invalid dummy hash with pre-computed argon2 hash for timing defense
+- HUB-03 FIXED: Raised argon2 memoryCost to 19456 (OWASP 2024 minimum)
+- HUB-06 FIXED: Added Hono secureHeaders() middleware (HSTS, X-Content-Type-Options, etc.)
+- HUB-07 FIXED: Email validation upgraded to RFC 5322 regex + 254 char limit
+- HUB-08 FIXED: Password max 128 chars (argon2 DoS prevention)
+- HUB-09 FIXED: Name max 100 chars
+- HUB-10 FIXED: bodyLimit 64KB on /auth/* routes
+- HUB-01 NOTED: Rate limiting deferred to Phase 2 (needs Redis, already in plan)
+- HUB-04 NOTED: Refresh token rotation deferred to Phase 2 (needs Redis JTI store)
+- HUB-05 NOTED: Key rotation mechanism for later (kid versioning)
 
 ### Step 1.3 — Instance Registration [TODO]
 **Chat session: 5 | Estimated: 45 min**
