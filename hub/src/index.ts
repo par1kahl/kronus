@@ -74,7 +74,10 @@ if (import.meta.main) {
       // Auth error or upgrade failure — return the error Response directly
       return upgradeResult;
     },
-    websocket: relayWebSocket,
+    websocket: {
+      ...relayWebSocket,
+      maxPayloadLength: 2 * 1024 * 1024, // 2 MB transport-level cap (app-level per-plan in server.ts)
+    },
   });
 
   // Background flush writes accumulated metering data to Postgres every minute
