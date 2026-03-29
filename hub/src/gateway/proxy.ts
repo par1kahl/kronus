@@ -13,6 +13,20 @@ const logger = createLogger("gateway:proxy");
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
 
+// HUB-45: Allowlist for upstream Content-Type values
+const SAFE_CONTENT_TYPES = [
+  "application/json",
+  "text/event-stream",
+  "application/octet-stream",
+  "application/x-ndjson",
+];
+
+function sanitizeContentType(raw: string | null, fallback: string): string {
+  if (!raw) return fallback;
+  const safe = SAFE_CONTENT_TYPES.find((ct) => raw.startsWith(ct));
+  return safe ?? fallback;
+}
+
 // ---------------------------------------------------------------------------
 // Route group — all /mcp/:slug routes share gatewayAuth
 // ---------------------------------------------------------------------------
@@ -84,6 +98,7 @@ gatewayRoutes.post("/:slug", async (c) => {
       ),
       body,
       signal: controller.signal,
+      redirect: "error", // HUB-42: prevent SSRF via redirect
     });
 
     clearTimeout(timeout);
@@ -112,15 +127,18 @@ gatewayRoutes.post("/:slug", async (c) => {
       502,
       "APP_UPSTREAM_ERROR",
       `Developer server returned ${devResponse.status}`,
-      { upstream_status: devResponse.status, upstream_body: errorBody }
+      { upstream_status: devResponse.status, upstream_body: errorBody.slice(0, 256) }
     );
   }
 
   return new Response(devResponse.body, {
     status: devResponse.status,
     headers: {
-      "Content-Type":
-        devResponse.headers.get("Content-Type") ?? "application/json",
+      "Content-Type": sanitizeContentType(
+        devResponse.headers.get("Content-Type"),
+        "application/json"
+      ),
+      "X-Content-Type-Options": "nosniff",
     },
   });
 });
@@ -149,6 +167,7 @@ gatewayRoutes.get("/:slug", async (c) => {
         requestId
       ),
       signal: controller.signal,
+      redirect: "error", // HUB-42: prevent SSRF via redirect
     });
 
     clearTimeout(timeout);
@@ -181,10 +200,13 @@ gatewayRoutes.get("/:slug", async (c) => {
   return new Response(devResponse.body, {
     status: devResponse.status,
     headers: {
-      "Content-Type":
-        devResponse.headers.get("Content-Type") ?? "text/event-stream",
+      "Content-Type": sanitizeContentType(
+        devResponse.headers.get("Content-Type"),
+        "text/event-stream"
+      ),
       "Cache-Control": "no-cache",
-      "X-Accel-Buffering": "no", // Disable nginx proxy buffering for SSE
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 });

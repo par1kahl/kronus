@@ -52,6 +52,7 @@ export interface GatewayVariables {
 // SSRF protection — reject URLs that resolve to private/internal networks
 // ---------------------------------------------------------------------------
 
+// IPv4 private ranges
 const PRIVATE_IP_RE =
   /^(127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
@@ -67,15 +68,24 @@ function isPrivateOrLocalUrl(urlString: string): boolean {
     return true; // only HTTPS allowed
   }
 
-  const host = parsed.hostname;
+  const host = parsed.hostname.replace(/^\[|\]$/g, ""); // strip IPv6 brackets
 
   // Reject hostnames that are plainly internal
   if (host === "localhost") return true;
   if (host.endsWith(".local")) return true;
   if (host.endsWith(".internal")) return true;
 
-  // Reject numeric IPs that fall in private ranges
+  // HUB-41: Block 0.0.0.0 (resolves to loopback on Linux)
+  if (host === "0.0.0.0") return true;
+
+  // Reject numeric IPv4 IPs in private ranges
   if (PRIVATE_IP_RE.test(host)) return true;
+
+  // HUB-40: Reject IPv6 private/loopback addresses
+  if (host === "::1") return true;
+  if (/^fc[0-9a-f]{2}:/i.test(host)) return true;  // fc00::/7 unique local
+  if (/^fe[89ab][0-9a-f]:/i.test(host)) return true; // fe80::/10 link-local
+  if (/^::ffff:(127\.|10\.|169\.254\.|192\.168\.)/i.test(host)) return true; // IPv4-mapped
 
   return false;
 }
@@ -190,6 +200,11 @@ export const gatewayAuth = createMiddleware<{ Variables: GatewayVariables }>(
       throw new UnauthorizedError("Invalid or expired token");
     }
 
+    // HUB-49: Reject refresh tokens — only access tokens can use the gateway
+    if (payload["type"] === "refresh") {
+      throw new UnauthorizedError("Refresh tokens cannot be used for gateway access");
+    }
+
     const userId = payload.sub;
     if (!userId) {
       throw new UnauthorizedError("Token missing sub claim");
@@ -198,10 +213,10 @@ export const gatewayAuth = createMiddleware<{ Variables: GatewayVariables }>(
     const plan = (payload["plan"] as string | undefined) ?? "free";
     const appAccess = (payload["app_access"] as string[] | undefined) ?? [];
 
-    // 3. Extract app slug from route param
+    // 3. Extract and validate app slug format (HUB-47)
     const slug = c.req.param("slug");
-    if (!slug) {
-      throw new AppError(400, "BAD_REQUEST", "Missing app slug");
+    if (!slug || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+      throw new AppError(400, "BAD_REQUEST", "Invalid app slug format");
     }
 
     // 4. Look up app (Redis cache → Postgres)

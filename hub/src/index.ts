@@ -23,6 +23,7 @@ app.use("*", secureHeaders());
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024 }));
 app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
 app.use("/apps/*", bodyLimit({ maxSize: 32 * 1024 }));
+app.use("/mcp/*", bodyLimit({ maxSize: 256 * 1024 })); // HUB-48: 256KB for MCP JSON-RPC
 
 app.use("*", async (c, next) => {
   const start = Date.now();

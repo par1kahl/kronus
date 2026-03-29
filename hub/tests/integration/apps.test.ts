@@ -493,10 +493,10 @@ describe("GET /apps/:slug — app detail", () => {
     expect(body.error["code"]).toBe("NOT_FOUND");
   });
 
-  it("does not expose developer_mcp_url when it is null", async () => {
-    // Arrange — app has no developer_mcp_url
+  it("does not expose developer_mcp_url in public response (HUB-57)", async () => {
+    // Arrange
     enqueueSelect(
-      [makeApp({ developer_mcp_url: null })],
+      [makeApp({ developer_mcp_url: "https://secret.dev/mcp" })],
       [makeVersion()],
       [makeRating()]
     );
@@ -505,9 +505,9 @@ describe("GET /apps/:slug — app detail", () => {
     const res = await app.request(getRequest("/apps/test-scraper"));
     const body = await res.json() as { app: Record<string, unknown> };
 
-    // Assert — null is fine; field should be present but null
+    // Assert — field must not be in public response
     expect(res.status).toBe(200);
-    expect(body.app["developer_mcp_url"]).toBeNull();
+    expect(body.app["developer_mcp_url"]).toBeUndefined();
   });
 
   it("returns 200 with content-type application/json", async () => {
