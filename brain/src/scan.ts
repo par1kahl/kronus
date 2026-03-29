@@ -1,61 +1,45 @@
+// brain-mcp Phase 1 — Full initial scan CLI
+
 import { getDb, closeDb } from "./db.js";
 import { loadConfig } from "./config.js";
+import { Indexer } from "./indexer.js";
 
-interface SqliteTableRow {
-  name: string;
-}
-
-interface PragmaTableInfoRow {
-  cid: number;
-  name: string;
-  type: string;
-  notnull: number;
-  dflt_value: string | null;
-  pk: number;
-}
-
-interface JournalModeRow {
-  journal_mode: string;
-}
-
-interface MetadataRow {
-  value: string;
+interface CountRow {
+  count: number;
 }
 
 const config = loadConfig();
 const db = getDb();
 
-// Verify schema is present and well-formed
-const tables = db
-  .query<SqliteTableRow, []>(
-    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-  )
-  .all();
+console.log(`[brain] Scanning ${config.brainRoot}...`);
+const start = Date.now();
 
-console.log("Tables:", tables.map((t) => t.name));
+const indexer = new Indexer(db, config.brainRoot);
+const result = indexer.initialScan();
 
-const nodeColumns = db
-  .query<PragmaTableInfoRow, []>("PRAGMA table_info(nodes)")
-  .all();
+const duration = ((Date.now() - start) / 1000).toFixed(1);
 
-console.log(`nodes table: ${nodeColumns.length} columns`);
+const nodeCount = db
+  .query<CountRow, []>("SELECT COUNT(*) as count FROM nodes")
+  .get() ?? { count: 0 };
 
-const journalMode = db
-  .query<JournalModeRow, []>("PRAGMA journal_mode")
-  .get();
+const edgeCount = db
+  .query<CountRow, []>("SELECT COUNT(*) as count FROM edges")
+  .get() ?? { count: 0 };
 
-console.log(`Journal mode: ${journalMode?.journal_mode ?? "unknown"}`);
+const orphanCount = db
+  .query<CountRow, []>(`
+    SELECT COUNT(*) as count FROM nodes
+    WHERE id NOT IN (SELECT source_id FROM edges)
+      AND id NOT IN (SELECT target_id FROM edges)
+  `)
+  .get() ?? { count: 0 };
 
-const version = db
-  .query<MetadataRow, []>(
-    "SELECT value FROM metadata WHERE key = 'schema_version'"
-  )
-  .get();
-
-console.log(`Schema version: ${version?.value ?? "not found"}`);
-
-console.log(`\nBrain root: ${config.brainRoot}`);
-console.log(`DB path:    ${config.dbPath}`);
-console.log(`UI port:    ${config.uiPort}`);
+console.log(
+  `[brain] ${nodeCount.count} notes indexed, ${edgeCount.count} edges, ${orphanCount.count} orphans (${duration}s)`
+);
+console.log(
+  `[brain] This run: ${result.indexed} new/updated, ${result.skipped} unchanged, ${result.removed} removed`
+);
 
 closeDb();
