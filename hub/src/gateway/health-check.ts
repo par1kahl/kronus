@@ -122,6 +122,7 @@ async function checkAppHealth(
     });
 
     healthy = response.ok; // 2xx = healthy
+    await response.body?.cancel(); // HUB-63: prevent file descriptor leak
   } catch {
     healthy = false;
   } finally {

@@ -202,6 +202,19 @@ function validateManifest(raw: unknown): AppManifest {
           `files[${i}] must have src and dest string fields`
         );
       }
+      // HUB-59: Reject path traversal in file paths
+      const SAFE_PATH_RE = /^[a-zA-Z0-9.][a-zA-Z0-9._/-]{0,255}$/;
+      const src = (f as ManifestFile).src;
+      const dest = (f as ManifestFile).dest;
+      if (src.includes("..") || dest.includes("..")) {
+        throw new BadRequestError(`files[${i}] paths must not contain '..'`);
+      }
+      if (src.startsWith("/") || dest.startsWith("/")) {
+        throw new BadRequestError(`files[${i}] paths must be relative, not absolute`);
+      }
+      if (!SAFE_PATH_RE.test(src) || !SAFE_PATH_RE.test(dest)) {
+        throw new BadRequestError(`files[${i}] paths contain invalid characters`);
+      }
     }
   }
 
@@ -240,12 +253,17 @@ async function checkMcpCompliance(mcpUrl: string): Promise<void> {
     clearTimeout(timeout);
   }
 
-  if (!response.ok) {
-    throw new AppError(
-      422,
-      "MCP_COMPLIANCE_FAILED",
-      "MCP server did not respond correctly"
-    );
+  // HUB-62: Always cancel response body to prevent file descriptor leak
+  try {
+    if (!response.ok) {
+      throw new AppError(
+        422,
+        "MCP_COMPLIANCE_FAILED",
+        "MCP server did not respond correctly"
+      );
+    }
+  } finally {
+    await response.body?.cancel();
   }
 }
 
@@ -319,10 +337,18 @@ developerRoutes.post("/apps", async (c) => {
     throw new AppError(409, "CONFLICT", `App slug '${slug}' is already taken`);
   }
 
-  const pricingModel: string =
+  // HUB-61: Validate pricing model against allowlist
+  const VALID_PRICING_MODELS = ["free", "one_time", "subscription", "usage"];
+  const rawPricingModel =
     manifest.pricing && typeof manifest.pricing.model === "string"
       ? manifest.pricing.model
       : "free";
+  if (!VALID_PRICING_MODELS.includes(rawPricingModel)) {
+    throw new BadRequestError(
+      `pricing.model must be one of: ${VALID_PRICING_MODELS.join(", ")}`
+    );
+  }
+  const pricingModel = rawPricingModel;
 
   const mcpUrl =
     manifest.type === "developer_mcp"
@@ -410,6 +436,10 @@ developerRoutes.put("/apps/:id", async (c) => {
     }
     if (parsedIconUrl.protocol !== "https:") {
       throw new BadRequestError("icon_url must use HTTPS");
+    }
+    // HUB-64: SSRF check on icon_url
+    if (isPrivateOrLocalUrl(icon_url)) {
+      throw new BadRequestError("icon_url must not point to a private or local address");
     }
     updateValues.icon_url = icon_url;
   }
