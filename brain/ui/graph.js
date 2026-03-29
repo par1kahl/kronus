@@ -1,0 +1,482 @@
+// Kronus Brain — D3 v7 force-directed knowledge graph
+// No build step. Plain ES2020 served by Bun.serve as static files.
+
+const API = ''; // same origin
+
+let allNodes = [];
+let allEdges = [];
+let simulation;
+let selectedNode = null;
+let tooltip = null;
+
+// PARA type colors (match style.css variables)
+const COLORS = {
+  project:  '#3b82f6',
+  area:     '#22c55e',
+  resource: '#f59e0b',
+  archive:  '#6b7280',
+  inbox:    '#ef4444',
+};
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+
+async function init() {
+  const [graphData, mapData] = await Promise.all([
+    fetch(`${API}/api/graph`).then(r => r.json()),
+    fetch(`${API}/api/map`).then(r => r.json()),
+  ]);
+
+  allNodes = graphData.nodes.map(n => ({
+    ...n,
+    tags: parseTags(n.tags),
+  }));
+  allEdges = graphData.edges;
+
+  // Stats bar
+  const t = mapData.totals ?? {};
+  const total_nodes   = t.nodes   ?? mapData.total_nodes   ?? 0;
+  const total_edges   = t.edges   ?? mapData.total_edges   ?? 0;
+  const orphan_count  = t.orphans ?? mapData.orphan_count  ?? 0;
+  const health        = mapData.health_score ?? 0;
+
+  document.getElementById('stats').textContent =
+    `${total_nodes} notes · ${total_edges} edges · ${orphan_count} orphans · Health: ${(health * 100).toFixed(0)}%`;
+
+  renderGraph(allNodes, allEdges);
+  setupFilters();
+  setupSearch();
+}
+
+function parseTags(raw) {
+  if (Array.isArray(raw)) return raw;
+  try { return JSON.parse(raw || '[]'); }
+  catch { return []; }
+}
+
+// ─── Graph render ─────────────────────────────────────────────────────────────
+
+function renderGraph(nodes, edges) {
+  const svg = d3.select('#graph');
+  svg.selectAll('*').remove();
+
+  const width  = svg.node().clientWidth  || window.innerWidth;
+  const height = svg.node().clientHeight || window.innerHeight - 80;
+
+  // Zoom container
+  const g = svg.append('g');
+  const zoom = d3.zoom()
+    .scaleExtent([0.05, 6])
+    .on('zoom', event => g.attr('transform', event.transform));
+  svg.call(zoom);
+
+  // Build id → node map for link resolution
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
+
+  const links = edges
+    .filter(e => nodeMap.has(e.source_id) && nodeMap.has(e.target_id))
+    .map(e => ({
+      source: e.source_id,
+      target: e.target_id,
+      type:   e.edge_type,
+    }));
+
+  // Precompute degree for node sizing
+  const degree = new Map();
+  for (const e of links) {
+    degree.set(e.source, (degree.get(e.source) || 0) + 1);
+    degree.set(e.target, (degree.get(e.target) || 0) + 1);
+  }
+
+  // ── Force simulation ──────────────────────────────────────────────────────
+  simulation = d3.forceSimulation(nodes)
+    .force('link',
+      d3.forceLink(links)
+        .id(d => d.id)
+        .distance(d => d.type === 'tag_co' ? 120 : 80)
+        .strength(d => d.type === 'tag_co' ? 0.3 : 0.7)
+    )
+    .force('charge', d3.forceManyBody().strength(-250))
+    .force('center', d3.forceCenter(width / 2, height / 2))
+    .force('collision', d3.forceCollide().radius(d => nodeRadius(d, degree) + 6));
+
+  // ── Links ─────────────────────────────────────────────────────────────────
+  const link = g.append('g').attr('class', 'links')
+    .selectAll('line')
+    .data(links)
+    .join('line')
+    .attr('class', d => `link ${d.type || ''}`);
+
+  // ── Nodes ─────────────────────────────────────────────────────────────────
+  const node = g.append('g').attr('class', 'nodes')
+    .selectAll('g')
+    .data(nodes)
+    .join('g')
+    .attr('class', 'node')
+    .call(
+      d3.drag()
+        .on('start', dragstarted)
+        .on('drag',  dragged)
+        .on('end',   dragended)
+    );
+
+  const connectedIds = new Set();
+  for (const e of links) {
+    connectedIds.add(typeof e.source === 'object' ? e.source.id : e.source);
+    connectedIds.add(typeof e.target === 'object' ? e.target.id : e.target);
+  }
+
+  node.append('circle')
+    .attr('r',              d => nodeRadius(d, degree))
+    .attr('fill',           d => COLORS[d.para_type] || COLORS.inbox)
+    .attr('opacity',        d => nodeOpacity(d))
+    .attr('stroke',         d => connectedIds.has(d.id) ? lighten(COLORS[d.para_type] || COLORS.inbox) : '#ef4444')
+    .attr('stroke-width',   2)
+    .attr('stroke-dasharray', d => connectedIds.has(d.id) ? null : '4 2');
+
+  node.append('text')
+    .text(d => d.title.length > 22 ? d.title.slice(0, 20) + '…' : d.title)
+    .attr('dx', d => nodeRadius(d, degree) + 4)
+    .attr('dy', 4);
+
+  // ── Events ────────────────────────────────────────────────────────────────
+  node
+    .on('mouseover', showTooltip)
+    .on('mousemove', moveTooltip)
+    .on('mouseout',  hideTooltip)
+    .on('click',     (event, d) => { event.stopPropagation(); selectNode(d); })
+    .on('dblclick',  (event, d) => { event.stopPropagation(); openInEditor(d.path); });
+
+  // Click on background deselects
+  svg.on('click', () => closeDetail());
+
+  // ── Tick ─────────────────────────────────────────────────────────────────
+  simulation.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x)
+      .attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x)
+      .attr('y2', d => d.target.y);
+
+    node.attr('transform', d => `translate(${d.x ?? 0},${d.y ?? 0})`);
+  });
+}
+
+// ─── Node helpers ─────────────────────────────────────────────────────────────
+
+function nodeRadius(d, degree) {
+  const deg = degree ? (degree.get(d.id) || 0) : 0;
+  return Math.max(5, Math.min(22, 5 + deg * 2));
+}
+
+function nodeOpacity(d) {
+  if (!d.modified_at) return 0.7;
+  const daysSince = (Date.now() - new Date(d.modified_at).getTime()) / 86_400_000;
+  return daysSince < 30 ? 1 : 0.5;
+}
+
+function lighten(hex) {
+  // Add alpha transparency to the stroke for a glow-like effect
+  return hex + 'aa';
+}
+
+// ─── Tooltip ──────────────────────────────────────────────────────────────────
+
+function ensureTooltip() {
+  if (!tooltip) {
+    tooltip = document.createElement('div');
+    tooltip.className = 'tooltip';
+    tooltip.style.display = 'none';
+    document.body.appendChild(tooltip);
+  }
+  return tooltip;
+}
+
+function showTooltip(event, d) {
+  const el = ensureTooltip();
+  const tags = d.tags || [];
+  const tagStr = tags.length ? tags.map(t => '#' + t).join(' ') : '';
+  el.innerHTML =
+    `<strong>${d.title}</strong><br>` +
+    `${d.para_type} · ${d.word_count ?? 0} words` +
+    (tagStr ? `<br><span style="color:#a78bfa;font-size:11px">${tagStr}</span>` : '');
+  el.style.display = 'block';
+  moveTooltip(event);
+}
+
+function moveTooltip(event) {
+  if (!tooltip) return;
+  tooltip.style.left = (event.clientX + 14) + 'px';
+  tooltip.style.top  = (event.clientY - 10) + 'px';
+}
+
+function hideTooltip() {
+  if (tooltip) tooltip.style.display = 'none';
+}
+
+// ─── Node selection + detail panel ───────────────────────────────────────────
+
+async function selectNode(d) {
+  selectedNode = d;
+  hideTooltip();
+
+  const detail = document.getElementById('detail');
+  detail.classList.remove('hidden');
+
+  document.getElementById('detail-title').textContent = d.title;
+  document.getElementById('detail-meta').innerHTML =
+    `<strong>${d.para_type}</strong> · ${d.word_count ?? 0} words` +
+    (d.status ? ` · ${d.status}` : '') +
+    (d.modified_at ? `<br>Modified: ${new Date(d.modified_at).toLocaleDateString()}` : '');
+
+  document.getElementById('detail-tags').innerHTML =
+    (d.tags || []).map(t => `<span>#${t}</span>`).join('');
+
+  // Clear link lists while loading
+  document.querySelector('#detail-outlinks ul').innerHTML = '<li style="color:var(--text-muted)">Loading...</li>';
+  document.querySelector('#detail-backlinks ul').innerHTML = '';
+
+  // Fetch full graph context for this node
+  try {
+    const nodeData = await fetch(`${API}/api/node?path=${encodeURIComponent(d.path)}`).then(r => r.json());
+
+    const outlinks  = nodeData.outlinks  || [];
+    const backlinks = nodeData.backlinks || [];
+
+    const outUl = document.querySelector('#detail-outlinks ul');
+    outUl.innerHTML = outlinks.length
+      ? outlinks.map(l =>
+          `<li onclick="selectNodeByPath('${escAttr(l.path)}')">${escHtml(l.title)}</li>`
+        ).join('')
+      : '<li style="color:var(--text-muted);cursor:default">None</li>';
+
+    const backUl = document.querySelector('#detail-backlinks ul');
+    backUl.innerHTML = backlinks.length
+      ? backlinks.map(l =>
+          `<li onclick="selectNodeByPath('${escAttr(l.path)}')">${escHtml(l.title)}</li>`
+        ).join('')
+      : '<li style="color:var(--text-muted);cursor:default">None</li>';
+  } catch {
+    document.querySelector('#detail-outlinks ul').innerHTML =
+      '<li style="color:var(--text-muted);cursor:default">Error loading</li>';
+  }
+
+  // Highlight selected node ring
+  d3.selectAll('.node circle')
+    .attr('stroke-width', n => n === d ? 4 : 2);
+
+  // Update URL hash for deep linking
+  window.location.hash = encodeURIComponent(d.path);
+}
+
+function selectNodeByPath(path) {
+  const n = allNodes.find(n => n.path === path);
+  if (n) selectNode(n);
+}
+
+// ─── Close detail ─────────────────────────────────────────────────────────────
+
+function closeDetail() {
+  const detail = document.getElementById('detail');
+  detail.classList.add('hidden');
+  d3.selectAll('.node circle').attr('stroke-width', 2);
+  // Reset any path highlights
+  d3.selectAll('.node circle')
+    .attr('stroke', d => {
+      const connectedIds = new Set();
+      allEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
+      return connectedIds.has(d.id) ? lighten(COLORS[d.para_type] || COLORS.inbox) : '#ef4444';
+    });
+  selectedNode = null;
+  window.location.hash = '';
+}
+
+document.getElementById('close-detail').addEventListener('click', e => {
+  e.stopPropagation();
+  closeDetail();
+});
+
+// ─── Open in editor ───────────────────────────────────────────────────────────
+
+document.getElementById('btn-open').addEventListener('click', () => {
+  if (selectedNode) openInEditor(selectedNode.path);
+});
+
+function openInEditor(path) {
+  fetch(`${API}/api/open?path=${encodeURIComponent(path)}`);
+}
+
+// ─── Copy path ────────────────────────────────────────────────────────────────
+
+document.getElementById('btn-copy-path').addEventListener('click', async () => {
+  if (!selectedNode) return;
+  try {
+    await navigator.clipboard.writeText(selectedNode.path);
+    const btn = document.getElementById('btn-copy-path');
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  } catch { /* clipboard not available in non-secure contexts */ }
+});
+
+// ─── Path finding ─────────────────────────────────────────────────────────────
+
+document.getElementById('path-to').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter' || !selectedNode) return;
+
+  const toVal = e.target.value.trim();
+  if (!toVal) return;
+
+  // Try to match by title or path prefix
+  const target = allNodes.find(n =>
+    n.path === toVal ||
+    n.title.toLowerCase() === toVal.toLowerCase() ||
+    n.path.toLowerCase().includes(toVal.toLowerCase())
+  );
+
+  const toPath = target ? target.path : toVal;
+
+  try {
+    const result = await fetch(
+      `${API}/api/path?from=${encodeURIComponent(selectedNode.path)}&to=${encodeURIComponent(toPath)}`
+    ).then(r => r.json());
+
+    if (result.found) {
+      const pathSet = new Set(result.path.map(p => p.path));
+      d3.selectAll('.node circle')
+        .attr('stroke',       d => pathSet.has(d.path) ? '#a78bfa' : (COLORS[d.para_type] || COLORS.inbox))
+        .attr('stroke-width', d => pathSet.has(d.path) ? 4 : 2);
+      d3.selectAll('.link')
+        .classed('highlighted', d => {
+          const sp = typeof d.source === 'object' ? d.source.path : '';
+          const tp = typeof d.target === 'object' ? d.target.path : '';
+          return pathSet.has(sp) && pathSet.has(tp);
+        });
+    } else {
+      e.target.placeholder = 'No path found';
+      e.target.value = '';
+    }
+  } catch {
+    e.target.placeholder = 'Error finding path';
+    e.target.value = '';
+  }
+});
+
+// ─── PARA filters ─────────────────────────────────────────────────────────────
+
+function setupFilters() {
+  document.querySelectorAll('.filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const type = btn.dataset.type;
+
+      if (type === 'all') {
+        renderGraph(allNodes, allEdges);
+        return;
+      }
+
+      if (type === 'orphan') {
+        const connectedIds = new Set();
+        allEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
+        const orphans = allNodes.filter(n => !connectedIds.has(n.id));
+        renderGraph(orphans, []);
+        return;
+      }
+
+      const filtered = allNodes.filter(n => n.para_type === type);
+      const filteredIds = new Set(filtered.map(n => n.id));
+      const filteredEdges = allEdges.filter(
+        e => filteredIds.has(e.source_id) && filteredIds.has(e.target_id)
+      );
+      renderGraph(filtered, filteredEdges);
+    });
+  });
+}
+
+// ─── Search ───────────────────────────────────────────────────────────────────
+
+function setupSearch() {
+  let debounce;
+  document.getElementById('search').addEventListener('input', e => {
+    clearTimeout(debounce);
+    debounce = setTimeout(async () => {
+      const q = e.target.value.trim();
+
+      if (!q) {
+        // Restore full opacity on all nodes
+        d3.selectAll('.node circle').attr('opacity', d => nodeOpacity(d));
+        return;
+      }
+
+      try {
+        const result = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}`).then(r => r.json());
+        const matchPaths = new Set((result.results || []).map(r => r.path));
+        d3.selectAll('.node circle')
+          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.08);
+        d3.selectAll('.node text')
+          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.05);
+      } catch { /* ignore network errors during search */ }
+    }, 300);
+  });
+}
+
+// ─── Drag handlers ────────────────────────────────────────────────────────────
+
+function dragstarted(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x;
+  d.fy = d.y;
+}
+
+function dragged(event, d) {
+  d.fx = event.x;
+  d.fy = event.y;
+}
+
+function dragended(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null;
+  d.fy = null;
+}
+
+// ─── String escape helpers ────────────────────────────────────────────────────
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escAttr(str) {
+  return String(str).replace(/'/g, "\\'");
+}
+
+// ─── Resize observer ─────────────────────────────────────────────────────────
+
+new ResizeObserver(() => {
+  if (!simulation) return;
+  const svg = document.getElementById('graph');
+  const w = svg.clientWidth;
+  const h = svg.clientHeight;
+  simulation.force('center', d3.forceCenter(w / 2, h / 2));
+  simulation.alpha(0.1).restart();
+}).observe(document.getElementById('graph'));
+
+// ─── Deep linking via URL hash ────────────────────────────────────────────────
+
+window.addEventListener('load', async () => {
+  await init();
+
+  const hash = window.location.hash.slice(1);
+  if (hash) {
+    const path = decodeURIComponent(hash);
+    const n = allNodes.find(n => n.path === path);
+    if (n) {
+      // Give the simulation a moment to settle before selecting
+      setTimeout(() => selectNode(n), 600);
+    }
+  }
+});
