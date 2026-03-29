@@ -7,10 +7,12 @@ import { initializeKeys } from "./auth/jwt.js";
 import { jwksApp } from "./auth/jwks.js";
 import { authRoutes } from "./routes/auth.js";
 import { instanceRoutes } from "./routes/instances.js";
+import { appRoutes } from "./routes/apps.js";
 import { errorHandler } from "./lib/errors.js";
 import { relayWebSocket, handleRelayUpgrade } from "./relay/server.js";
 import { startMeteringFlush, stopMeteringFlush } from "./relay/metering.js";
 import { closeRedis } from "./lib/redis.js";
+import { gatewayRoutes } from "./gateway/proxy.js";
 
 const config = getConfig();
 const logger = createLogger("hub");
@@ -20,6 +22,7 @@ const app = new Hono();
 app.use("*", secureHeaders());
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024 }));
 app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
+app.use("/apps/*", bodyLimit({ maxSize: 32 * 1024 }));
 
 app.use("*", async (c, next) => {
   const start = Date.now();
@@ -44,6 +47,8 @@ app.get("/health", (c) => {
 app.route("/", jwksApp);
 app.route("/auth", authRoutes);
 app.route("/instances", instanceRoutes);
+app.route("/apps", appRoutes);
+app.route("/mcp", gatewayRoutes);
 
 app.onError(errorHandler);
 
