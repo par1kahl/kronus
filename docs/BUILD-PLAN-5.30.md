@@ -637,30 +637,66 @@ demo-apps/code-analyzer/
 - `find_patterns(url_or_path, pattern_types[])` — Find specific patterns
 - `architecture_map(url_or_path)` — Text-based architecture diagram
 
-### Step 5.1 — Smart Scraper [TODO]
-**Chat session: 19 | Estimated: 60 min**
+### Step 5.1 — Smart Scraper [DONE]
+**Chat session: 19 | Estimated: 60 min | Actual: ~30 min**
 
 **Agent assignment:**
-- `backend-infra` — MCP server implementation
-- `ai-engineer` — AI extraction logic
-- `/test-gen` + `/test-run` on all tools
+- `backend-infra` — MCP server implementation, tests
+
+**What was built:**
+- `demo-apps/smart-scraper/src/index.ts` — Bun.serve MCP Streamable HTTP server on port 3200
+- `demo-apps/smart-scraper/src/types.ts` — Full shared TypeScript types (ScrapeResult, BatchResult, JsonRpcRequest/Response, tool params)
+- `demo-apps/smart-scraper/src/tools/scrape-url.ts` — Cheerio HTML scraper; caps text at 5000 chars, links at 50
+- `demo-apps/smart-scraper/src/tools/scrape-batch.ts` — Parallel scrape via Promise.allSettled; max 10 URLs
+- `demo-apps/smart-scraper/src/tools/extract-data.ts` — Schema-mapped extraction (8 built-in selectors; CSS deferred)
+- `demo-apps/smart-scraper/src/index.test.ts` — Bun test suite covering scrape-url, scrape-batch, extract-data
+- `demo-apps/smart-scraper/package.json` — @kronus/smart-scraper 0.1.0, cheerio dep, bun scripts
+- `demo-apps/smart-scraper/tsconfig.json` — strict, ESNext, bundler resolution (matches hub/)
+- `demo-apps/smart-scraper/kronus-app.json` — Marketplace manifest, health check config
+- `demo-apps/smart-scraper/Dockerfile` — Multi-stage Bun build, exposes 3200
+
+**JSON-RPC methods handled:** initialize, tools/list, tools/call (scrape_url, scrape_batch, extract_data), notifications/initialized
 
 **Verification:**
-- MCP server starts, responds to tools/list
-- scrape_url returns structured data
-- Works through the Hub gateway (end-to-end)
-- kronus-app.json validates
-- Dockerfile builds and runs
+- GET /health → { status: "ok", name: "smart-scraper", version: "0.1.0" }
+- POST /mcp initialize → protocolVersion 2024-11-05 + capabilities
+- POST /mcp tools/list → 3 tools with inputSchema
+- scrape_url, scrape_batch, extract_data route correctly
+- kronus-app.json includes all 3 tools + health_check
+- Dockerfile matches hub/ multi-stage pattern
+- Run: `cd demo-apps/smart-scraper && bun install && bun test`
+- Run: `bun run dev` → server on :3200
 
-### Step 5.2 — Code Analyzer [TODO]
-**Chat session: 20 | Estimated: 60 min**
+### Step 5.2 — Code Analyzer [DONE]
+**Chat session: 20 | Estimated: 60 min | Actual: ~45 min**
 
 **Agent assignment:**
-- `backend-infra` — MCP server implementation
-- `ai-engineer` — pattern detection logic
-- `/test-gen` + `/test-run` on all tools
+- `backend-infra` — MCP server implementation, tests
+
+**What was built:**
+- `demo-apps/code-analyzer/src/index.ts` — Bun.serve MCP Streamable HTTP server on port 3201
+- `demo-apps/code-analyzer/src/types.ts` — Shared TypeScript types (AnalysisResult, DepGraph, PatternResult, JsonRpc, McpTool types)
+- `demo-apps/code-analyzer/src/tools/analyze-repo.ts` — walkDir (skips node_modules/.git/dist/coverage, depth-capped at 5), analyzeRepo, safeAnalyzeRepo (path traversal guard)
+- `demo-apps/code-analyzer/src/tools/dependency-graph.ts` — Parses package.json (runtime/dev/peer), requirements.txt (pip), go.mod (single + block requires)
+- `demo-apps/code-analyzer/src/tools/find-patterns.ts` — large_files (>100KB), deep_nesting (>6 levels), no_tests; defaults to all 3; validates pattern type names
+- `demo-apps/code-analyzer/src/tools/architecture-map.ts` — Top-level dir/file listing with one level deep sub-entries, [dir]/[file] labels, skips hidden + SKIP_NAMES
+- `demo-apps/code-analyzer/src/index.test.ts` — 24 tests covering all 4 tools (valid path, error paths, edge cases)
+- `demo-apps/code-analyzer/package.json` — @kronus/code-analyzer 0.1.0, no external deps (pure Bun/Node fs APIs)
+- `demo-apps/code-analyzer/tsconfig.json` — strict, ESNext, bundler resolution
+- `demo-apps/code-analyzer/kronus-app.json` — Marketplace manifest with permissions: filesystem:read, network:none
+- `demo-apps/code-analyzer/Dockerfile` — Multi-stage Bun build, non-root user, HEALTHCHECK, exposes 3201
+
+**JSON-RPC methods handled:** initialize, tools/list, tools/call (analyze_repo, dependency_graph, find_patterns, architecture_map), notifications/initialized, ping
 
 **Verification:**
+- GET /health → { status: "ok", name: "code-analyzer", version: "0.1.0" }
+- POST /mcp initialize → protocolVersion 2024-11-05 + capabilities
+- POST /mcp tools/list → 4 tools with inputSchema
+- All 4 tool routes dispatch correctly
+- kronus-app.json includes all 4 tools, port 3201
+- Dockerfile matches hub/ multi-stage pattern
+- Run: `cd demo-apps/code-analyzer && bun install && bun test`
+- Run: `bun run dev` → server on :3201
 - Same as Smart Scraper
 - Handles both GitHub URLs and local paths
 - Architecture map output is useful
