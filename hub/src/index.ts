@@ -17,6 +17,7 @@ import { gatewayRoutes } from "./gateway/proxy.js";
 import { developerRoutes } from "./routes/developer.js";
 import { webhookRoutes } from "./billing/webhooks.js";
 import { billingRoutes } from "./routes/billing.js";
+import { adminRoutes } from "./routes/admin.js";
 
 const config = getConfig();
 const logger = createLogger("hub");
@@ -29,6 +30,7 @@ app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
 app.use("/apps/*", bodyLimit({ maxSize: 32 * 1024 }));
 app.use("/mcp/*", bodyLimit({ maxSize: 256 * 1024 })); // HUB-48: 256KB for MCP JSON-RPC
 app.use("/developer/*", bodyLimit({ maxSize: 128 * 1024 })); // 128KB for manifests
+app.use("/admin/*", bodyLimit({ maxSize: 16 * 1024 }));
 // /billing/webhooks is intentionally excluded from bodyLimit — Stripe sends the raw body
 // and the signature covers its exact byte sequence.  Mount the webhook handler first so
 // the path-specific bodyLimit below never intercepts it.
@@ -62,6 +64,7 @@ app.route("/apps", appRoutes);
 app.route("/mcp", gatewayRoutes);
 app.route("/developer", developerRoutes);
 app.route("/billing", billingRoutes);
+app.route("/admin", adminRoutes);
 
 app.onError(errorHandler);
 

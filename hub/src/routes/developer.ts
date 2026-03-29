@@ -110,7 +110,7 @@ function assertOptionalString(
   return trimmed === "" ? undefined : trimmed;
 }
 
-function validateManifest(raw: unknown): AppManifest {
+export function validateManifest(raw: unknown): AppManifest {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new BadRequestError("Manifest must be a JSON object");
   }
@@ -225,7 +225,7 @@ function validateManifest(raw: unknown): AppManifest {
 // MCP compliance check
 // ---------------------------------------------------------------------------
 
-async function checkMcpCompliance(mcpUrl: string): Promise<void> {
+export async function checkMcpCompliance(mcpUrl: string): Promise<void> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
 

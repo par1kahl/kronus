@@ -10,6 +10,7 @@ export interface Config {
   readonly JWT_PUBLIC_KEY: string | undefined;
   readonly STRIPE_SECRET_KEY: string | undefined;
   readonly STRIPE_WEBHOOK_SECRET: string | undefined;
+  readonly ADMIN_API_KEY: string | undefined;
 }
 
 const REQUIRED_VARS = ["DATABASE_URL", "REDIS_URL"] as const;
@@ -43,6 +44,7 @@ export function loadConfig(): Readonly<Config> {
     JWT_PUBLIC_KEY: process.env["JWT_PUBLIC_KEY"],
     STRIPE_SECRET_KEY: process.env["STRIPE_SECRET_KEY"],
     STRIPE_WEBHOOK_SECRET: process.env["STRIPE_WEBHOOK_SECRET"],
+    ADMIN_API_KEY: process.env["ADMIN_API_KEY"],
   };
 
   return Object.freeze(config);
