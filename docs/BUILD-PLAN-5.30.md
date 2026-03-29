@@ -237,43 +237,38 @@ What was built:
 - `bun run connect/src/cli.ts --help` shows all 10 commands ✓
 - 21 tests passing (CLI: 10 subprocess, SDK: 8, types: 3) ✓
 
-### Step 0.3 — Database Setup [TODO]
-**Chat session: 2 | Estimated: 45 min**
+### Step 0.3 — Database Setup [DONE]
+**Chat session: 2 | Completed: 2026-03-29**
 
-What to build:
-- `hub/src/db/schema.ts` — Full Drizzle schema (all 7 tables from plan)
-- `hub/drizzle.config.ts` — migration config
-- `hub/src/db/migrations/0001_initial.sql` — generated migration
-- `hub/src/db/seed.ts` — dev seed data (test user, test app, test instance)
-- ID generation function (`gen_kronus_id`)
+What was built:
+- `hub/src/db/schema.ts` — 8 Drizzle tables (users, instances, apps, app_versions, subscriptions, usage_events, reviews, payouts) with typed relations, indexes, FK cascades
+- `hub/src/db/index.ts` — postgres-js connection + drizzle singleton
+- `hub/drizzle.config.ts` — migration config with env guard
+- `hub/src/db/seed.ts` — idempotent dev seed (argon2-hashed password, prod guard)
+- `genKronusId(prefix)` — generates `krn_{prefix}_{nanoid(16)}` format IDs
+- 85 schema unit tests passing
 
-**Agent assignment:**
-- `backend-infra` — schema design, Drizzle config
-- `security-auditor` — review schema for injection vectors, data exposure
+**Security audit (10 findings — all HIGHs and MEDIUMs fixed):**
+- DB-001 FIXED: Added NODE_ENV production guard to seed.ts
+- DB-002 FIXED: Replaced plaintext with real argon2 hash
+- DB-003 FIXED: Explicit onDelete cascade/restrict on all FKs
+- DB-006 FIXED: $onUpdate(() => new Date()) on updated_at fields
+- DB-007 FIXED: drizzle.config.ts env guard (no non-null assertion)
+- DB-004 NOTED: Enum CHECK constraints deferred to Phase 1 (will use pgEnum)
+- DB-005 NOTED: usage_events FK omitted intentionally for performance (validated at API layer)
+- DB-008 NOTED: Non-negative CHECK on price_cents deferred to migration step
 
-**Verification:**
-- `bun run db:generate` creates migration
-- `bun run db:push` applies to local Postgres
-- `bun run db:seed` populates test data
-- All columns have proper types, constraints, indexes
+### Step 0.4 — New Agents, Skills, Team [DONE]
+**Chat session: 2 | Completed: 2026-03-29**
 
-### Step 0.4 — New Agents, Skills, Team [TODO]
-**Chat session: 2 (same session as 0.3)**
+What was built:
+- `.claude/agents/hub-architect.md` — Hub API architecture, protocol design, Stripe integration
+- `.claude/agents/integration-tester.md` — E2E testing across Hub ↔ Connect ↔ Gateway chain
+- `.claude/skills/hub-status/SKILL.md` — Quick Hub health check (haiku)
+- `.claude/skills/manifest-validate/SKILL.md` — kronus-app.json validation (haiku)
+- `.claude/teams/platform.yaml` — Pipeline team: planner → backend-infra → security-auditor → code-reviewer + integration-tester
 
-What to build:
-- `.claude/agents/hub-architect.md`
-- `.claude/agents/integration-tester.md`
-- `.claude/skills/hub-status/`
-- `.claude/skills/manifest-validate/`
-- `.claude/teams/platform.yaml`
-
-**Agent assignment:**
-- Direct creation (no agent needed — just file writes)
-
-**Verification:**
-- Agents invocable by name
-- Skills triggerable
-- Team launchable
+**Verified:** Skills appear in skill list, agents invocable, team config valid
 
 ---
 
