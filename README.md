@@ -15,7 +15,7 @@
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
   <a href="https://claude.ai/claude-code"><img src="https://img.shields.io/badge/Claude-Code-blue" alt="Claude Code" /></a>
   <img src="https://img.shields.io/badge/Version-5.3-green" alt="Version: 5.3" />
-  <img src="https://img.shields.io/badge/Public%20Beta-Invites%20Going%20Out-orange" alt="Public Beta: Invites Going Out" />
+  <img src="https://img.shields.io/badge/Private%20Beta-Invites%20Going%20Out-orange" alt="Public Beta: Invites Going Out" />
 </p>
 
 ---
@@ -91,7 +91,7 @@ This is real. [Krontent](https://github.com/par1kahl/krontent) is a production a
 
 ## Quick Start
 
-> **Public beta launching. Invites going out now.** [Request access at kronus.tech](https://kronus.tech) or reach out on [Twitter](https://x.com/par1kahl).
+> **Private beta launching. Invites going out now.** [Request access at kronus.tech](https://kronus.tech) or reach out on [Twitter](https://x.com/par1kahl).
 
 Once you have access:
 
