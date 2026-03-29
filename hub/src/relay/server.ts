@@ -9,6 +9,13 @@ import { createLogger } from "../lib/logger.js";
 
 const logger = createLogger("relay");
 
+// HUB-26: Per-plan message size limits (bytes)
+const MAX_MESSAGE_BYTES: Record<string, number> = {
+  free: 64 * 1024,       // 64 KB
+  pro: 512 * 1024,       // 512 KB
+  enterprise: 2 * 1024 * 1024, // 2 MB
+};
+
 // ---------------------------------------------------------------------------
 // Bun WebSocket handler object
 // ---------------------------------------------------------------------------
@@ -32,6 +39,14 @@ export const relayWebSocket = {
 
   async message(ws: ServerWebSocket<ConnectionInfo>, raw: string | Buffer): Promise<void> {
     const info = ws.data;
+    const rawLength = typeof raw === "string" ? raw.length : raw.byteLength;
+
+    // HUB-26: Reject oversized messages
+    const maxBytes = MAX_MESSAGE_BYTES[info.plan] ?? MAX_MESSAGE_BYTES["free"]!;
+    if (rawLength > maxBytes) {
+      sendError(ws, "MESSAGE_TOO_LARGE", `Message exceeds ${maxBytes} byte limit for ${info.plan} plan`);
+      return;
+    }
 
     // Parse message
     let msg: RelayMessage;
@@ -83,8 +98,7 @@ export const relayWebSocket = {
     targetConn.ws.send(JSON.stringify(response));
 
     // Meter the call — fire-and-forget, never block the relay path
-    const payloadBytes = typeof raw === "string" ? raw.length : raw.byteLength;
-    meterCall(info.userId, info.instanceId, msg.target, payloadBytes).catch((err: unknown) => {
+    meterCall(info.userId, info.instanceId, msg.target, rawLength).catch((err: unknown) => {
       logger.error("Metering failed", {
         message: err instanceof Error ? err.message : String(err),
       });
@@ -149,6 +163,11 @@ export async function handleRelayUpgrade(
     payload = await verifyToken(token);
   } catch {
     return new Response("Invalid or expired token", { status: 401 });
+  }
+
+  // HUB-24: Reject refresh tokens — only access tokens can open relay connections
+  if (payload["type"] === "refresh") {
+    return new Response("Refresh tokens cannot be used for relay auth", { status: 401 });
   }
 
   const instanceId = payload["instance_id"] as string | undefined;

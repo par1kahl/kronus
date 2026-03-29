@@ -81,6 +81,7 @@ async function flushMetering(): Promise<void> {
   if (keys.length === 0) return;
 
   const events: UsageEventInsert[] = [];
+  const keysToDelete: string[] = [];
 
   for (const callsKey of keys) {
     // Key format: meter:{userId}:{appId}:calls:{bucket}
@@ -96,20 +97,25 @@ async function flushMetering(): Promise<void> {
 
     if (callCount > 0) {
       events.push({
-        instance_id: userId, // userId stored as instance_id until instance-level tracking is wired
+        instance_id: userId,
         app_id: appId,
         event_type: "mcp_call",
         payload_bytes: rawBytes ? parseInt(rawBytes, 10) : 0,
       });
     }
 
-    // Delete regardless of count so stale zero-buckets don't accumulate
-    await redis.del(callsKey, bytesKey);
+    keysToDelete.push(callsKey, bytesKey);
   }
 
+  // HUB-34: Insert to Postgres FIRST, delete Redis keys only on success
   if (events.length > 0) {
     await db.insert(usage_events).values(events);
     logger.info("Metering flushed", { events: events.length });
+  }
+
+  // Only delete after successful insert (or if no events to insert)
+  if (keysToDelete.length > 0) {
+    await redis.del(...keysToDelete);
   }
 }
 
