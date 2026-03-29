@@ -18,6 +18,19 @@ export {
 
 export { RelayClient, type ConnectionState } from "./relay-client.js";
 
+export {
+  installApp,
+  uninstallApp,
+  updateApps,
+  listInstalledApps,
+} from "./app-manager.js";
+
+export {
+  startHeartbeat,
+  stopHeartbeat,
+  isHeartbeatRunning,
+} from "./heartbeat.js";
+
 export async function getStatus(): Promise<Record<string, unknown>> {
   const { loadIdentity } = await import("./identity.js");
   const identity = await loadIdentity();

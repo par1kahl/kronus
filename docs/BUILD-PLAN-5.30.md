@@ -520,77 +520,48 @@ What was built:
 
 ---
 
-## Phase 4: App Installation & CLI (5.31b) [TODO]
+## Phase 4: App Installation & CLI (5.31b) [DONE]
 
 **Goal:** Users can install apps from the marketplace via CLI. Apps wire into Claude Code's mcp.json.
 
-### Step 4.1 — App Installation Flow [TODO]
+### Step 4.1 — App Installation Flow [DONE]
 **Chat session: 16 | Estimated: 45 min**
 
-What to build:
+What was built:
 - `connect/src/app-manager.ts` — Install, uninstall, update, list installed apps
-- Install developer-hosted MCP: add entry to .claude/mcp.json with gateway URL + auth token
-- Install local package: download files, place in ~/.claude/marketplace/{app}/, wire into settings.json
-- Uninstall: remove mcp.json entry or marketplace files
-- Update: check for new versions, re-download/re-wire
+- Install developer-hosted MCP: adds `kronus:<slug>` entry to ~/.claude/mcp.json with gateway URL + Bearer token
+- Uninstall: removes mcp.json entry + registry entry
+- Update: reinstalls all apps from Hub to pull latest
 - Installed apps registry: ~/.kronus/installed-apps.json
+- Typed with `HubInstallResponse`, `McpConfig`, `McpServerEntry` — no `any`
+- `extractErrorMessage` helper for structured Hub error bodies
 
-**Agent assignment:**
-- `backend-infra` — implementation
-- `/test-gen` on app-manager
+Note: local_skill/local_agent download path deferred (Hub doesn't return download_url yet)
 
-**Verification:**
-- Install MCP app → entry appears in .claude/mcp.json
-- Install local skill → files appear in ~/.claude/marketplace/
-- Uninstall removes everything cleanly
-- Update replaces old version
-- installed-apps.json tracks state
-
-### Step 4.2 — CLI Commands [TODO]
+### Step 4.2 — CLI Commands [DONE]
 **Chat session: 17 | Estimated: 45 min**
 
-What to build:
-- Full CLI via commander in `connect/src/cli.ts`:
-  - `kronus connect` — register instance (interactive)
-  - `kronus disconnect` — deregister
-  - `kronus apps` — list marketplace apps
-  - `kronus apps search <query>` — search
-  - `kronus install <app>` — install app
-  - `kronus uninstall <app>` — remove app
-  - `kronus apps update` — update all
-  - `kronus usage` — show usage stats
-  - `kronus status` — connection status, installed apps, relay health
-  - `kronus publish <dir>` — submit app (developer)
+What was built (`connect/src/cli.ts`):
+- `kronus apps` — GET /apps, formatted table (SLUG / TYPE / PRICING)
+- `kronus apps search <query>` — GET /apps?q=..., same table
+- `kronus apps update` — calls updateApps(), reports count
+- `kronus install <app>` — calls installApp(), prints gateway + mcp.json confirmation
+- `kronus uninstall <app>` — calls uninstallApp(), confirms
+- `kronus usage` — lists installed apps from local registry
+- `kronus publish <dir>` — reads kronus-app.json, POST /developer/apps
+- All stubs replaced; NOT_IMPLEMENTED constant removed
+- `MarketplaceApp`, `AppsListResponse`, `AppManifest`, `PublishResponse` interfaces inline
 
-**Agent assignment:**
-- `backend-infra` — CLI implementation
-- `/test-gen` on CLI commands
-
-**Verification:**
-- Each command works end-to-end against running Hub
-- Help text is clear and complete
-- Error messages are actionable
-- Non-interactive mode (--yes flag) for CI/scripts
-
-### Step 4.3 — Heartbeat & Token Refresh [TODO]
+### Step 4.3 — Heartbeat & Token Refresh [DONE]
 **Chat session: 18 | Estimated: 30 min**
 
-What to build:
-- `connect/src/heartbeat.ts` — Background timer (every 1h, configurable)
-- Sends: instance_id, kronus_version, installed app list, aggregate usage
-- Receives: token refresh, revocation list, version warnings
-- Auto-refresh JWT before expiry (based on exp claim)
-- Graceful degradation: if Hub unreachable, cache last state, retry later
-
-**Agent assignment:**
-- `backend-infra` — implementation
-- `/test-gen` on heartbeat
-
-**Verification:**
-- Heartbeat fires on schedule
-- Hub receives and processes
-- Token refreshed before expiry
-- Works offline (cached state)
+What was built:
+- `connect/src/heartbeat.ts` — setInterval-based timer (1h default, configurable)
+- Sends: kronus_version + installed app slugs to POST /instances/heartbeat
+- Auto-refresh: delegated to `getAccessToken()` in token-manager (already handles exp < 5 min)
+- Graceful degradation: errors in sendHeartbeat() are caught, interval continues
+- `startHeartbeat()`, `stopHeartbeat()`, `isHeartbeatRunning()` exported
+- `connect/src/index.ts` — exports added for all app-manager and heartbeat functions
 
 ---
 

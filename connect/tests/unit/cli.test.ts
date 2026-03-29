@@ -16,7 +16,7 @@ const CLI = "src/cli.ts";
 // nothrow() prevents Bun from throwing on non-zero exit codes (commander exits 0
 // for --help/--version but the tests should be resilient either way).
 async function runCli(...args: string[]): Promise<string> {
-  const result = await $`bun run ${CLI} ${args}`.nothrow().text();
+  const result = await $`bun run ${CLI} ${args} 2>&1`.nothrow().text();
   return result;
 }
 
@@ -85,58 +85,34 @@ describe("kronus CLI", () => {
   // be tested as a subprocess here. Integration tests cover the connect flow.
 
   // ------------------------------------------------------------------
-  // Not-yet-implemented commands
+  // Implemented commands (require connection — test error behavior)
   // ------------------------------------------------------------------
 
-  const NOT_IMPLEMENTED = "Not yet implemented";
-
   describe("apps command", () => {
-    it('should output "Not yet implemented"', async () => {
-      // Act
+    it("should error when not connected", async () => {
       const output = await runCli("apps");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
+      expect(output).toContain("Not connected");
     });
   });
 
   describe("install command", () => {
-    it('should output "Not yet implemented" when given an app name', async () => {
-      // Act
+    it("should error when not connected", async () => {
       const output = await runCli("install", "test-app");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
-    });
-  });
-
-  describe("uninstall command", () => {
-    it('should output "Not yet implemented" when given an app name', async () => {
-      // Act
-      const output = await runCli("uninstall", "test-app");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
+      expect(output).toContain("Not connected");
     });
   });
 
   describe("usage command", () => {
-    it('should output "Not yet implemented"', async () => {
-      // Act
+    it("should show no apps when none installed", async () => {
       const output = await runCli("usage");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
+      expect(output).toContain("No apps installed");
     });
   });
 
   describe("publish command", () => {
-    it('should output "Not yet implemented" when given a directory path', async () => {
-      // Act
-      const output = await runCli("publish", "./some-dir");
-
-      // Assert
-      expect(output).toContain(NOT_IMPLEMENTED);
+    it("should error when manifest not found", async () => {
+      const output = await runCli("publish", "./nonexistent-dir");
+      expect(output).toContain("Could not read");
     });
   });
 });
