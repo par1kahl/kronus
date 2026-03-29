@@ -200,45 +200,42 @@ parallel_groups:
 
 **Goal:** Initialize all project scaffolding, dependencies, configs. Zero business logic.
 
-### Step 0.1 — Hub Project Init [TODO]
-**Chat session: 1 | Estimated: 30 min**
+### Step 0.1 — Hub Project Init [DONE]
+**Chat session: 1 | Completed: 2026-03-29**
 
-What to build:
-- `hub/` directory with Bun project (`bun init`)
-- `package.json` with deps: hono, drizzle-orm, drizzle-kit, @neondatabase/serverless (or pg), ioredis, jose (JWT), stripe, argon2
-- `tsconfig.json` (strict mode)
-- `.env.example` with all needed vars
-- `src/index.ts` — Hono app skeleton with health endpoint
-- `src/lib/config.ts` — env loading + validation
-- `src/lib/logger.ts` — structured JSON logger
-- Dockerfile for deployment
-- Basic test setup (bun:test)
+What was built:
+- `hub/` directory with Bun + Hono project
+- `package.json` with deps: hono, drizzle-orm, drizzle-kit, postgres, ioredis, jose, stripe, @node-rs/argon2
+- `tsconfig.json` (strict, noUncheckedIndexedAccess, verbatimModuleSyntax)
+- `.env.example` with all vars documented
+- `src/index.ts` — Hono app, health endpoint, request logging middleware, `import.meta.main` guard
+- `src/lib/config.ts` — typed env loading, fail-fast validation (empty string + undefined), frozen singleton
+- `src/lib/logger.ts` — structured JSON logger, level filtering, reserved key protection
+- `src/types.ts` — KronusId branded type, Plan, AppType unions
+- `Dockerfile` — multi-stage Bun build, non-root user
+- 57 tests passing (config: 27, logger: 22, health: 8)
 
-**Agent assignment:**
-- `backend-infra` — scaffolding, deps, config
-- Run `/test-gen` on config.ts after creation
+**Review fixes applied:** empty-string env validation, logger context key collision protection, Dockerfile lockfile name, .env.example placeholder cleanup
 
-**Verification:**
-- `bun run dev` starts server on port 3100
-- `curl localhost:3100/health` returns 200
-- `bun test` passes
+**Verified:** Hub starts on port 3100, health returns 200 with correct JSON, all tests pass
 
-### Step 0.2 — Connect SDK Init [TODO]
+### Step 0.2 — Connect SDK Init [DONE]
 **Chat session: 1 (same session as 0.1)**
+**Completed: 2026-03-29**
 
-What to build:
-- `connect/` directory with Bun project
-- `package.json` with deps: commander (CLI), ws (WebSocket), jose (JWT verification)
-- `src/cli.ts` — commander setup with stub commands
-- `src/index.ts` — SDK entry point (exports)
-- Basic test setup
+What was built:
+- `connect/package.json` — `@kronus/connect`, deps: commander, ws, jose; devDeps: @types/bun, @types/ws, typescript
+- `connect/tsconfig.json` — strict, ESNext, bundler moduleResolution, noUncheckedIndexedAccess
+- `connect/src/cli.ts` — commander CLI with shebang, all 10 stub commands printing "Not yet implemented — coming in v5.3"
+- `connect/src/index.ts` — SDK entry point: VERSION export + connectToHub, disconnectFromHub, getStatus stubs
+- `connect/src/types.ts` — Identity, InstalledApp, ConnectConfig interfaces
 
 **Agent assignment:**
 - `backend-infra` — scaffolding
 
 **Verification:**
-- `bun run connect/src/cli.ts --help` shows commands
-- `bun test` passes
+- `bun run connect/src/cli.ts --help` shows all 10 commands ✓
+- 21 tests passing (CLI: 10 subprocess, SDK: 8, types: 3) ✓
 
 ### Step 0.3 — Database Setup [TODO]
 **Chat session: 2 | Estimated: 45 min**

@@ -79,3 +79,4 @@ daemon-audit-src/
 hub/node_modules/
 connect/node_modules/
 demo-apps/*/node_modules/
+connect/.claude/
