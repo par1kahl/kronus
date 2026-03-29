@@ -70,3 +70,7 @@ daemon/node_modules/
 daemon/dashboard/node_modules/
 daemon/dashboard/dist/
 daemon/.next/
+
+# Daemon audit artifacts (belong in daemon repo)
+daemon-audit-scripts/
+daemon-audit-src/
