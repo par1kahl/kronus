@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
+import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { getConfig } from "./lib/config.js";
 import { createLogger } from "./lib/logger.js";
@@ -25,6 +26,12 @@ const logger = createLogger("hub");
 const app = new Hono();
 
 app.use("*", secureHeaders());
+app.use("*", cors({
+  origin: config.NODE_ENV === "production" ? config.HUB_URL : "*",
+  allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Admin-Key"],
+  maxAge: 86400,
+}));
 app.use("/auth/*", bodyLimit({ maxSize: 64 * 1024 }));
 app.use("/instances/*", bodyLimit({ maxSize: 16 * 1024 }));
 app.use("/apps/*", bodyLimit({ maxSize: 32 * 1024 }));
