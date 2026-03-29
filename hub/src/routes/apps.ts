@@ -48,7 +48,7 @@ interface AppDetail {
   description: string | null;
   type: string;
   developer_id: string;
-  developer_mcp_url: string | null;
+  // developer_mcp_url excluded from public response (HUB-57)
   pricing_model: string;
   price_cents: number;
   status: string;
@@ -241,7 +241,7 @@ appRoutes.get("/:slug", async (c) => {
     description: app.description,
     type: app.type,
     developer_id: app.developer_id,
-    developer_mcp_url: app.developer_mcp_url,
+    // HUB-57: developer_mcp_url intentionally excluded — internal infrastructure
     pricing_model: app.pricing_model,
     price_cents: app.price_cents,
     status: app.status,
