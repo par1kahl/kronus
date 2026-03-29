@@ -1,0 +1,144 @@
+// tests/unit/cli.test.ts
+// CLI tests run the CLI as a subprocess to avoid commander's process.exit() calls
+// affecting the test runner process. Each test spawns a fresh process.
+//
+// Run from the connect/ directory: bun test tests/unit/cli.test.ts
+
+import { describe, it, expect } from "bun:test";
+import { $ } from "bun";
+
+// All CLI invocations are relative to the connect/ package root so that
+// `bun run src/cli.ts` resolves correctly regardless of where `bun test` is
+// launched from.
+const CLI = "src/cli.ts";
+
+// Helper: run the CLI with the given arguments and return stdout + stderr combined.
+// nothrow() prevents Bun from throwing on non-zero exit codes (commander exits 0
+// for --help/--version but the tests should be resilient either way).
+async function runCli(...args: string[]): Promise<string> {
+  const result = await $`bun run ${CLI} ${args}`.nothrow().text();
+  return result;
+}
+
+describe("kronus CLI", () => {
+  // ------------------------------------------------------------------
+  // Help & version
+  // ------------------------------------------------------------------
+
+  describe("--help", () => {
+    it('should include "Kronus Connect" in the help output', async () => {
+      // Arrange
+      // (no setup needed — just the CLI binary)
+
+      // Act
+      const output = await runCli("--help");
+
+      // Assert
+      expect(output).toContain("Kronus Connect");
+    });
+
+    it("should list the kronus binary name in the help output", async () => {
+      // Arrange & Act
+      const output = await runCli("--help");
+
+      // Assert
+      expect(output).toContain("kronus");
+    });
+  });
+
+  describe("--version", () => {
+    it('should output "5.3.0-dev"', async () => {
+      // Arrange & Act
+      const output = await runCli("--version");
+
+      // Assert
+      expect(output.trim()).toBe("5.3.0-dev");
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Not-yet-implemented commands
+  // ------------------------------------------------------------------
+
+  const NOT_IMPLEMENTED = "Not yet implemented";
+
+  describe("connect command", () => {
+    it('should output "Not yet implemented"', async () => {
+      // Act
+      const output = await runCli("connect");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("disconnect command", () => {
+    it('should output "Not yet implemented"', async () => {
+      // Act
+      const output = await runCli("disconnect");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("apps command", () => {
+    it('should output "Not yet implemented"', async () => {
+      // Act
+      const output = await runCli("apps");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("install command", () => {
+    it('should output "Not yet implemented" when given an app name', async () => {
+      // Act
+      const output = await runCli("install", "test-app");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("uninstall command", () => {
+    it('should output "Not yet implemented" when given an app name', async () => {
+      // Act
+      const output = await runCli("uninstall", "test-app");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("usage command", () => {
+    it('should output "Not yet implemented"', async () => {
+      // Act
+      const output = await runCli("usage");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("status command", () => {
+    it('should output "Not yet implemented"', async () => {
+      // Act
+      const output = await runCli("status");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+
+  describe("publish command", () => {
+    it('should output "Not yet implemented" when given a directory path', async () => {
+      // Act
+      const output = await runCli("publish", "./some-dir");
+
+      // Assert
+      expect(output).toContain(NOT_IMPLEMENTED);
+    });
+  });
+});
