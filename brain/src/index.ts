@@ -1,4 +1,5 @@
 // brain-mcp Phase 2 — MCP Server with stdio transport
+// brain-mcp Phase 3 — HTTP server for UI (Bun.serve, same process)
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -6,6 +7,8 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { resolve, join, dirname } from "path";
+import { fileURLToPath } from "url";
 
 import { getDb, closeDb } from "./db.js";
 import { loadConfig } from "./config.js";
@@ -388,6 +391,132 @@ const transport = new StdioServerTransport();
 await server.connect(transport);
 
 console.error("[brain] MCP server ready on stdio");
+
+// ─── HTTP server for UI (runs alongside MCP stdio) ────────────────────────────
+
+// Resolve the ui/ directory relative to this source file
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const uiDir = join(__dirname, "..", "ui");
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": `http://localhost:${config.uiPort}`,
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
+
+const uiServer = Bun.serve({
+  port: config.uiPort,
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+
+    if (req.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders });
+    }
+
+    // ── REST API ──────────────────────────────────────────────────────────────
+
+    if (url.pathname === "/api/graph") {
+      const nodes = db
+        .query(
+          "SELECT id, path, title, para_type, tags, word_count, modified_at, status FROM nodes"
+        )
+        .all();
+      const edges = db
+        .query("SELECT source_id, target_id, edge_type FROM edges")
+        .all();
+      return Response.json({ nodes, edges }, { headers: corsHeaders });
+    }
+
+    if (url.pathname === "/api/node") {
+      const path = url.searchParams.get("path");
+      if (!path) {
+        return Response.json(
+          { error: "path required" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      try {
+        const result = brainGraph(db, { path });
+        return Response.json(result, { headers: corsHeaders });
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : String(err) },
+          { status: 404, headers: corsHeaders }
+        );
+      }
+    }
+
+    if (url.pathname === "/api/search") {
+      const q = url.searchParams.get("q") ?? "";
+      const result = brainSearch(db, { query: q });
+      return Response.json(result, { headers: corsHeaders });
+    }
+
+    if (url.pathname === "/api/map") {
+      const result = brainMap(db, {});
+      return Response.json(result, { headers: corsHeaders });
+    }
+
+    if (url.pathname === "/api/tags") {
+      const result = brainTags(db, {});
+      return Response.json(result, { headers: corsHeaders });
+    }
+
+    if (url.pathname === "/api/path") {
+      const from = url.searchParams.get("from") ?? "";
+      const to = url.searchParams.get("to") ?? "";
+      if (!from || !to) {
+        return Response.json(
+          { error: "from and to are required" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      try {
+        const result = brainPath(db, { source: from, target: to } as PathParams);
+        return Response.json(result, { headers: corsHeaders });
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : String(err) },
+          { status: 404, headers: corsHeaders }
+        );
+      }
+    }
+
+    if (url.pathname === "/api/open") {
+      const path = url.searchParams.get("path");
+      if (!path) {
+        return Response.json(
+          { error: "path required" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      // Path traversal guard
+      const abs = resolve(config.brainRoot, path);
+      if (!abs.startsWith(resolve(config.brainRoot))) {
+        return Response.json(
+          { error: "invalid path" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      Bun.spawn(["open", abs]);
+      return Response.json({ opened: path }, { headers: corsHeaders });
+    }
+
+    // ── Static files ──────────────────────────────────────────────────────────
+
+    const filePath = url.pathname === "/" ? "/index.html" : url.pathname;
+    const file = Bun.file(join(uiDir, filePath));
+
+    if (await file.exists()) {
+      return new Response(file);
+    }
+
+    return new Response("Not Found", { status: 404 });
+  },
+});
+
+console.error(`[brain] UI at http://localhost:${uiServer.port}`);
 
 // ─── Graceful shutdown ────────────────────────────────────────────────────────
 
