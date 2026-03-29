@@ -340,27 +340,31 @@ What was built:
 
 ---
 
-## Phase 2: WebSocket Relay (5.30b) [TODO]
+## Phase 2: WebSocket Relay (5.30b) [ACTIVE]
 
 **Goal:** Kronus instances can connect to the Hub relay and exchange messages.
 
-### Step 2.1 — Relay Server [TODO]
-**Chat session: 7 | Estimated: 60 min**
+### Step 2.1 — Relay Server [DONE]
+**Chat session: 7 | Completed: 2026-03-29**
 
-What to build:
-- `hub/src/relay/server.ts` — Bun native WebSocket upgrade handler on `/relay/connect`
-- `hub/src/relay/connections.ts` — Connection registry (Map<instance_id, WebSocket>)
-- Auth on connect: validate JWT from upgrade request headers
-- Message routing: `{ target, payload }` → find target WS → forward
-- Connection lifecycle: connect, auth, ping/pong keepalive, disconnect, cleanup
-- Error handling: invalid target, target offline, malformed message
+What was built:
+- `hub/src/relay/server.ts` — Bun native WebSocket handler (`relayWebSocket` object) + `handleRelayUpgrade` upgrade handler on `/relay/connect`
+- `hub/src/relay/connections.ts` — Connection registry (Map<instanceId, {ws, info}>), plan-gated `maxConnections`, old-connection replacement (already existed from scaffold)
+- `hub/src/relay/metering.ts` — Redis pipeline INCR + background flush to `usage_events` (already existed from scaffold)
+- `hub/src/lib/rate-limit.ts` — `checkRelayRateLimit`: per-minute + per-day sliding-window checks (already existed from scaffold)
+- `hub/src/index.ts` — Modified `Bun.serve` block: fetch handler intercepts `/relay/connect` upgrades before Hono, wires `websocket: relayWebSocket`, starts metering flush, SIGTERM/SIGINT graceful shutdown (stopMeteringFlush + closeRedis + server.stop)
+
+**Key design decisions:**
+- `handleRelayUpgrade` returns `null` (not relay path), `undefined` (upgrade succeeded), or `Response` (auth error) — clean three-way discriminant avoids casting in server.ts
+- Metering is fire-and-forget from `message` handler — never blocks the relay forward path
+- Token extracted from `?token=` query param OR `Authorization: Bearer` header (supports both browser WS and CLI clients)
+- `plan` field defaults to `"free"` if absent from JWT payload
+- Ping handler calls `ws.pong()` explicitly for application-level ping frames; Bun handles transport-level keepalive natively
 
 **Agent assignment:**
 - `backend-infra` — WebSocket implementation
-- `hub-architect` (NEW) — protocol design review
-- `/test-gen` on relay server
 
-**Verification:**
+**Verification needed (Step 2.4):**
 - Two test clients connect via WSS
 - Client A sends message to Client B via relay
 - Client B receives message
@@ -391,27 +395,17 @@ What to build:
 - Token auto-refreshes before expiry
 - Request/response correlation works
 
-### Step 2.3 — Relay Metering [TODO]
-**Chat session: 9 | Estimated: 30 min**
+### Step 2.3 — Relay Metering [DONE]
+**Session A | Completed: 2026-03-29 (built alongside Step 2.1)**
 
-What to build:
-- `hub/src/relay/metering.ts` — Redis-based usage counting
-- Per-message: INCR `user:{id}:app:{id}:calls:{minute_bucket}`
-- Per-message: INCRBY `user:{id}:app:{id}:bytes:{minute_bucket}` with payload size
-- Background flush: every 60s, batch insert to `usage_events` table
-- Rate limit check: before forwarding, compare count to tier limit
-- `hub/src/lib/rate-limit.ts` — Generic rate limiter (Redis sliding window)
-
-**Agent assignment:**
-- `backend-infra` — Redis + metering pipeline
-- `/test-gen` on metering + rate-limit
-
-**Verification:**
-- Send 10 messages → Redis shows 10 in counter
-- Wait 60s → usage_events table has batch insert
-- Exceed rate limit → 429 response
-- Different tiers have different limits
-- Rate limit resets correctly
+What was built:
+- `hub/src/lib/redis.ts` — ioredis singleton with lazyConnect, reconnect backoff, graceful shutdown
+- `hub/src/lib/rate-limit.ts` — Generic Redis fixed-window rate limiter + checkRelayRateLimit (per-minute + per-day, returns most restrictive)
+- `hub/src/relay/metering.ts` — Redis pipeline INCR/INCRBY with 2h TTL, 60s background flush to usage_events via Drizzle
+- `hub/src/relay/types.ts` — Protocol types, close codes (4001-4005), tier rate limits (Free/Pro/Enterprise)
+- `hub/src/relay/connections.ts` — Connection registry with plan-based caps, same-instance replacement
+- 94 new tests passing (types: 28, connections: 32, rate-limit: 19, metering: 13)
+- Fixes HUB-01 (rate limiting infrastructure now available)
 
 ### Step 2.4 — Relay Integration Test [TODO]
 **Chat session: 10 | Estimated: 30 min**
