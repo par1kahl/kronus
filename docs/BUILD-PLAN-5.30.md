@@ -1,0 +1,1015 @@
+# Kronus v5.3 — Build Plan
+
+**Status:** Active
+**Created:** 2026-03-29
+**Branch:** v5.3 (all 4 repos)
+**Architecture doc:** `docs/plan-5.30-v1.md`
+
+---
+
+## How This Plan Works
+
+- **Each step = 1 chat session.** Start each session by reading this file + the architecture doc.
+- **After each step:** Update this file — mark step as DONE, note what was built, add any new todos.
+- **Agent/team assignments** are listed per step. Use the specified agents and skills.
+- **Testing is built into every step**, not deferred.
+- **Security is audited at phase gates**, not afterthoughts.
+
+### Conventions
+
+- `[DONE]` — Completed
+- `[ACTIVE]` — Currently working on
+- `[TODO]` — Not started
+- `[BLOCKED]` — Waiting on something
+- `[DEFERRED]` — Moved to later
+
+---
+
+## Repository Structure
+
+All Hub backend code lives in a new directory:
+
+```
+kronus-par1k/                     (this repo — claude-kronus)
+├── hub/                          ← NEW: Kronus Hub server
+│   ├── src/
+│   │   ├── index.ts              — Entry point (Bun + Hono)
+│   │   ├── routes/               — API route handlers
+│   │   │   ├── auth.ts
+│   │   │   ├── instances.ts
+│   │   │   ├── apps.ts
+│   │   │   ├── developer.ts
+│   │   │   ├── admin.ts
+│   │   │   └── health.ts
+│   │   ├── relay/                — WebSocket relay
+│   │   │   ├── server.ts         — WSS handler
+│   │   │   ├── connections.ts    — Connection registry
+│   │   │   └── metering.ts       — Usage counting
+│   │   ├── gateway/              — MCP reverse proxy
+│   │   │   ├── proxy.ts          — Request forwarding
+│   │   │   ├── auth-middleware.ts — JWT validation
+│   │   │   └── health-check.ts   — Developer server pings
+│   │   ├── auth/                 — JWT + identity
+│   │   │   ├── jwt.ts            — Sign/verify Ed25519
+│   │   │   ├── jwks.ts           — Public key endpoint
+│   │   │   └── passwords.ts      — Argon2 hashing
+│   │   ├── billing/              — Stripe integration
+│   │   │   ├── stripe.ts         — Subscription management
+│   │   │   ├── connect.ts        — Developer payouts
+│   │   │   └── webhooks.ts       — Stripe webhook handler
+│   │   ├── db/                   — Database
+│   │   │   ├── schema.ts         — Drizzle schema
+│   │   │   ├── migrations/       — SQL migrations
+│   │   │   └── seed.ts           — Dev seed data
+│   │   ├── lib/                  — Shared utilities
+│   │   │   ├── config.ts         — Env + config loading
+│   │   │   ├── errors.ts         — Error types
+│   │   │   ├── logger.ts         — Structured logging
+│   │   │   └── rate-limit.ts     — Redis rate limiter
+│   │   └── types.ts              — Shared TypeScript types
+│   ├── tests/                    — Test suite
+│   │   ├── unit/
+│   │   ├── integration/
+│   │   └── e2e/
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── drizzle.config.ts
+│   ├── .env.example
+│   └── Dockerfile                — For deployment
+│
+├── connect/                      ← NEW: Kronus Connect client SDK
+│   ├── src/
+│   │   ├── index.ts              — SDK entry point
+│   │   ├── identity.ts           — Instance registration + identity.json
+│   │   ├── relay-client.ts       — WebSocket relay connection
+│   │   ├── token-manager.ts      — JWT storage + auto-refresh
+│   │   ├── app-manager.ts        — Install/uninstall/update apps
+│   │   ├── heartbeat.ts          — Periodic Hub checkin
+│   │   └── cli.ts                — CLI commands (kronus connect/install/etc)
+│   ├── tests/
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── demo-apps/                    ← NEW: 2 demo marketplace apps
+│   ├── smart-scraper/            — Demo app 1: Web scraping MCP
+│   │   ├── src/
+│   │   │   ├── index.ts          — MCP server (Streamable HTTP)
+│   │   │   ├── tools/            — Tool implementations
+│   │   │   └── types.ts
+│   │   ├── kronus-app.json       — App manifest
+│   │   ├── package.json
+│   │   └── README.md
+│   └── code-analyzer/            — Demo app 2: Codebase analysis MCP
+│       ├── src/
+│       │   ├── index.ts
+│       │   ├── tools/
+│       │   └── types.ts
+│       ├── kronus-app.json
+│       ├── package.json
+│       └── README.md
+│
+├── docs/
+│   ├── plan-5.30-v1.md           — Architecture doc (existing)
+│   ├── BUILD-PLAN-5.30.md        — THIS FILE
+│   ├── API-REFERENCE.md          ← NEW: Hub API docs
+│   └── DEVELOPER-GUIDE.md        ← NEW: How to build marketplace apps
+│
+└── .claude/
+    ├── agents/                   — Existing + new agents
+    ├── skills/                   — Existing + new skills
+    └── teams/                    — Existing + new teams
+```
+
+### Frontend (Later Todo)
+
+Frontend marketplace UI will be built in the `kronus-website` repo (`~/Desktop/par1k/kronus/kronus-website/`). This build plan covers backend only. When ready:
+- Marketplace pages at marketplace.kronus.tech
+- Developer portal
+- Dashboard integration (localhost:8420 marketplace tab)
+- **TODO:** Create frontend task list after Phase 2 backend is stable
+
+---
+
+## New Agents & Skills Needed
+
+### New Agents
+
+#### `hub-architect` (New — for this project)
+```
+Purpose: Specialized in Kronus Hub architecture decisions — API design,
+         WebSocket relay protocol, MCP gateway patterns, Stripe integration.
+Model: sonnet
+Tools: Read, Write, Glob, Grep, Edit
+Use: Phase 1-3 architecture decisions, protocol design, schema reviews
+```
+
+#### `integration-tester` (New — for this project)
+```
+Purpose: End-to-end integration testing across Hub ↔ Connect ↔ Gateway ↔ Demo Apps.
+         Validates the full connection chain works.
+Model: sonnet
+Tools: Read, Write, Bash, Glob, Grep, Edit
+Use: Phase gates, E2E testing, connection chain validation
+```
+
+### New Skills
+
+#### `/hub-status` (New)
+```
+Purpose: Quick check on Hub server health, connected instances, app registry status.
+Model: haiku
+Trigger: "hub status", "check hub", "marketplace status"
+```
+
+#### `/manifest-validate` (New)
+```
+Purpose: Validate a kronus-app.json manifest against the schema.
+Model: haiku
+Trigger: "validate manifest", "check app manifest"
+```
+
+### New Team
+
+#### `platform` (New)
+```yaml
+name: platform
+description: Platform engineering team for Hub, Connect, Gateway, and marketplace.
+agents:
+  - planner
+  - backend-infra
+  - security-auditor
+  - code-reviewer
+  - integration-tester    # NEW
+skills:
+  - test-gen
+  - test-run
+  - secret-scan
+  - dep-check
+lead: planner
+strategy: pipeline
+parallel_groups:
+  design: [planner]
+  implement: [backend-infra]
+  security: [security-auditor, secret-scan, dep-check]
+  validate: [test-gen, test-run, code-reviewer, integration-tester]
+```
+
+---
+
+## Phase 0: Project Setup [TODO]
+
+**Goal:** Initialize all project scaffolding, dependencies, configs. Zero business logic.
+
+### Step 0.1 — Hub Project Init [TODO]
+**Chat session: 1 | Estimated: 30 min**
+
+What to build:
+- `hub/` directory with Bun project (`bun init`)
+- `package.json` with deps: hono, drizzle-orm, drizzle-kit, @neondatabase/serverless (or pg), ioredis, jose (JWT), stripe, argon2
+- `tsconfig.json` (strict mode)
+- `.env.example` with all needed vars
+- `src/index.ts` — Hono app skeleton with health endpoint
+- `src/lib/config.ts` — env loading + validation
+- `src/lib/logger.ts` — structured JSON logger
+- Dockerfile for deployment
+- Basic test setup (bun:test)
+
+**Agent assignment:**
+- `backend-infra` — scaffolding, deps, config
+- Run `/test-gen` on config.ts after creation
+
+**Verification:**
+- `bun run dev` starts server on port 3100
+- `curl localhost:3100/health` returns 200
+- `bun test` passes
+
+### Step 0.2 — Connect SDK Init [TODO]
+**Chat session: 1 (same session as 0.1)**
+
+What to build:
+- `connect/` directory with Bun project
+- `package.json` with deps: commander (CLI), ws (WebSocket), jose (JWT verification)
+- `src/cli.ts` — commander setup with stub commands
+- `src/index.ts` — SDK entry point (exports)
+- Basic test setup
+
+**Agent assignment:**
+- `backend-infra` — scaffolding
+
+**Verification:**
+- `bun run connect/src/cli.ts --help` shows commands
+- `bun test` passes
+
+### Step 0.3 — Database Setup [TODO]
+**Chat session: 2 | Estimated: 45 min**
+
+What to build:
+- `hub/src/db/schema.ts` — Full Drizzle schema (all 7 tables from plan)
+- `hub/drizzle.config.ts` — migration config
+- `hub/src/db/migrations/0001_initial.sql` — generated migration
+- `hub/src/db/seed.ts` — dev seed data (test user, test app, test instance)
+- ID generation function (`gen_kronus_id`)
+
+**Agent assignment:**
+- `backend-infra` — schema design, Drizzle config
+- `security-auditor` — review schema for injection vectors, data exposure
+
+**Verification:**
+- `bun run db:generate` creates migration
+- `bun run db:push` applies to local Postgres
+- `bun run db:seed` populates test data
+- All columns have proper types, constraints, indexes
+
+### Step 0.4 — New Agents, Skills, Team [TODO]
+**Chat session: 2 (same session as 0.3)**
+
+What to build:
+- `.claude/agents/hub-architect.md`
+- `.claude/agents/integration-tester.md`
+- `.claude/skills/hub-status/`
+- `.claude/skills/manifest-validate/`
+- `.claude/teams/platform.yaml`
+
+**Agent assignment:**
+- Direct creation (no agent needed — just file writes)
+
+**Verification:**
+- Agents invocable by name
+- Skills triggerable
+- Team launchable
+
+---
+
+## Phase 1: Auth & Identity (5.30a) [TODO]
+
+**Goal:** Users can register, login, get JWTs. Kronus instances can register and authenticate.
+
+### Step 1.1 — JWT Infrastructure [TODO]
+**Chat session: 3 | Estimated: 45 min**
+
+What to build:
+- `hub/src/auth/jwt.ts` — Ed25519 key generation, JWT sign/verify using `jose` library
+- `hub/src/auth/jwks.ts` — JWKS endpoint handler (serves public key)
+- Key storage: generate keypair on first boot, store in `.env` or file
+- JWT claims structure (iss, sub, aud, exp, instance_id, plan, capabilities, app_access)
+- Token refresh logic (short access token → long refresh token)
+
+**Agent assignment:**
+- `backend-infra` — implementation
+- `security-auditor` — review key management, token claims, expiry settings
+- `/test-gen` on jwt.ts
+
+**Verification:**
+- Generate keypair → sign JWT → verify JWT → extract claims
+- JWKS endpoint returns valid JWK
+- Expired tokens rejected
+- Invalid signatures rejected
+- Tests: 10+ test cases covering happy path + edge cases
+
+### Step 1.2 — User Auth Routes [TODO]
+**Chat session: 4 | Estimated: 45 min**
+
+What to build:
+- `hub/src/auth/passwords.ts` — Argon2 hash/verify
+- `hub/src/routes/auth.ts` — POST /auth/register, POST /auth/login, POST /auth/refresh
+- Input validation (email format, password strength, rate limiting)
+- Error responses (structured JSON errors)
+- `hub/src/lib/errors.ts` — Error types + handler middleware
+
+**Agent assignment:**
+- `backend-infra` — route implementation
+- `security-auditor` — review auth flow (timing attacks, enumeration, rate limits)
+- `/test-gen` on auth routes
+- `/test-run` after
+
+**Verification:**
+- Register → Login → Get JWT → Refresh → Use protected route
+- Password hashing uses Argon2 (not bcrypt/SHA)
+- Rate limiting on auth endpoints (5 attempts/min)
+- Invalid inputs return 400 with descriptive errors
+- Integration test: full auth flow
+
+### Step 1.3 — Instance Registration [TODO]
+**Chat session: 5 | Estimated: 45 min**
+
+What to build:
+- `hub/src/routes/instances.ts` — POST /instances/register, POST /instances/heartbeat, DELETE /instances/:id
+- `connect/src/identity.ts` — Generate Ed25519 keypair, create identity.json, store securely
+- `connect/src/cli.ts` — `kronus connect` command (interactive: email, password, register instance)
+- Instance registration flow: Connect client → Hub API → returns instance_id + JWT
+
+**Agent assignment:**
+- `backend-infra` — Hub routes + Connect client
+- `security-auditor` — review keypair generation, identity storage, machine fingerprinting
+- `/test-gen` on both sides
+
+**Verification:**
+- `kronus connect` creates ~/.kronus/identity.json with instance_id
+- Hub stores instance with public key
+- Heartbeat updates last_heartbeat timestamp
+- Disconnect removes instance
+- Integration test: connect → heartbeat → disconnect
+
+### Step 1.4 — Phase 1 Security Gate [TODO]
+**Chat session: 6 | Estimated: 30 min**
+
+**Team: `security-review`** (fan-out parallel scan)
+
+What to do:
+- `security-auditor` — SAST scan on all hub/ and connect/ code
+- `fuzzing-agent` — Fuzz auth endpoints (malformed JWTs, SQL injection, oversized payloads)
+- `/dep-check` — Audit all dependencies
+- `/secret-scan` — Check for hardcoded secrets
+- `code-reviewer` — Review all Phase 1 code for quality
+
+**Output:**
+- Security report with findings (CRITICAL/HIGH/MEDIUM/LOW)
+- Fix all CRITICAL + HIGH before proceeding
+- Document any accepted risks
+
+**Verification:**
+- Zero CRITICAL findings
+- Zero HIGH findings (or documented exceptions)
+- All tests still pass after fixes
+
+---
+
+## Phase 2: WebSocket Relay (5.30b) [TODO]
+
+**Goal:** Kronus instances can connect to the Hub relay and exchange messages.
+
+### Step 2.1 — Relay Server [TODO]
+**Chat session: 7 | Estimated: 60 min**
+
+What to build:
+- `hub/src/relay/server.ts` — Bun native WebSocket upgrade handler on `/relay/connect`
+- `hub/src/relay/connections.ts` — Connection registry (Map<instance_id, WebSocket>)
+- Auth on connect: validate JWT from upgrade request headers
+- Message routing: `{ target, payload }` → find target WS → forward
+- Connection lifecycle: connect, auth, ping/pong keepalive, disconnect, cleanup
+- Error handling: invalid target, target offline, malformed message
+
+**Agent assignment:**
+- `backend-infra` — WebSocket implementation
+- `hub-architect` (NEW) — protocol design review
+- `/test-gen` on relay server
+
+**Verification:**
+- Two test clients connect via WSS
+- Client A sends message to Client B via relay
+- Client B receives message
+- Auth failures rejected at upgrade
+- Offline target returns error
+- Connection cleanup on disconnect
+- Ping/pong keepalive works
+
+### Step 2.2 — Relay Client (Connect SDK) [TODO]
+**Chat session: 8 | Estimated: 45 min**
+
+What to build:
+- `connect/src/relay-client.ts` — WebSocket client with auto-reconnect
+- `connect/src/token-manager.ts` — JWT storage, auto-refresh before expiry
+- Reconnection: exponential backoff (1s, 2s, 4s, 8s, max 30s)
+- Token refresh: detect 401, refresh token, retry
+- Message send/receive with request_id correlation (for request/response pattern)
+- Event emitter for incoming messages
+
+**Agent assignment:**
+- `backend-infra` — implementation
+- `/test-gen` on relay-client.ts
+
+**Verification:**
+- Client connects, authenticates, stays connected
+- Client sends message via relay, receives response
+- Client auto-reconnects after disconnect
+- Token auto-refreshes before expiry
+- Request/response correlation works
+
+### Step 2.3 — Relay Metering [TODO]
+**Chat session: 9 | Estimated: 30 min**
+
+What to build:
+- `hub/src/relay/metering.ts` — Redis-based usage counting
+- Per-message: INCR `user:{id}:app:{id}:calls:{minute_bucket}`
+- Per-message: INCRBY `user:{id}:app:{id}:bytes:{minute_bucket}` with payload size
+- Background flush: every 60s, batch insert to `usage_events` table
+- Rate limit check: before forwarding, compare count to tier limit
+- `hub/src/lib/rate-limit.ts` — Generic rate limiter (Redis sliding window)
+
+**Agent assignment:**
+- `backend-infra` — Redis + metering pipeline
+- `/test-gen` on metering + rate-limit
+
+**Verification:**
+- Send 10 messages → Redis shows 10 in counter
+- Wait 60s → usage_events table has batch insert
+- Exceed rate limit → 429 response
+- Different tiers have different limits
+- Rate limit resets correctly
+
+### Step 2.4 — Relay Integration Test [TODO]
+**Chat session: 10 | Estimated: 30 min**
+
+**Full end-to-end test of the relay chain:**
+
+```
+Register User A → Register Instance A → Connect to Relay
+Register User B → Register Instance B → Connect to Relay
+A sends MCP message to B via relay
+B receives, responds
+A receives response
+Metering recorded
+Rate limit enforced
+Disconnect, reconnect, repeat
+```
+
+**Agent assignment:**
+- `integration-tester` (NEW) — E2E test design + execution
+- `/test-run` — execute full suite
+
+**Verification:**
+- All E2E tests pass
+- Relay handles 100 concurrent connections (load test)
+- Metering accuracy verified
+- Reconnection tested
+
+---
+
+## Phase 3: MCP Gateway (5.31a) [TODO]
+
+**Goal:** Users connect to developer-hosted MCP apps through the Hub's reverse proxy with auth and metering.
+
+### Step 3.1 — MCP Gateway Reverse Proxy [TODO]
+**Chat session: 11 | Estimated: 60 min**
+
+What to build:
+- `hub/src/gateway/proxy.ts` — HTTP reverse proxy (Streamable HTTP MCP transport)
+- `hub/src/gateway/auth-middleware.ts` — Validate JWT, check subscription, check rate limit
+- Route: POST /mcp/:app-slug → validate → proxy to developer_mcp_url
+- Route: GET /mcp/:app-slug → validate → proxy SSE stream
+- Add headers to proxied request: X-Kronus-User, X-Kronus-Plan, X-Kronus-Request-Id
+- Handle developer server errors gracefully (503, timeout)
+- Stream proxying: pipe SSE responses through without buffering
+
+**Agent assignment:**
+- `backend-infra` — proxy implementation
+- `hub-architect` (NEW) — MCP transport compliance review
+- `/test-gen` on gateway
+
+**Verification:**
+- Request to /mcp/test-app proxies to mock developer server
+- JWT validated, subscription checked
+- Headers added to proxied request
+- SSE streams proxied without buffering
+- Developer server down → 503 to user
+- Unauthorized → 401
+
+### Step 3.2 — App Registry API [TODO]
+**Chat session: 12 | Estimated: 45 min**
+
+What to build:
+- `hub/src/routes/apps.ts` — GET /apps, GET /apps/:slug, POST /apps/:slug/install, POST /apps/:slug/subscribe
+- Search: full-text search on name + description + tags
+- Filters: category, type, pricing, sort (popular/new/rating)
+- Install response: return gateway URL + scoped JWT for the app
+- Pagination: cursor-based
+
+**Agent assignment:**
+- `backend-infra` — API implementation
+- `/test-gen` on app routes
+
+**Verification:**
+- List apps with search + filters
+- Get app detail
+- Install returns gateway URL + token
+- Subscribe creates Stripe checkout (stubbed for now)
+- Pagination works correctly
+
+### Step 3.3 — Developer API [TODO]
+**Chat session: 13 | Estimated: 45 min**
+
+What to build:
+- `hub/src/routes/developer.ts` — POST /developer/apps (submit), PUT /developer/apps/:id, POST /developer/apps/:id/versions, GET /developer/analytics, GET /developer/payouts
+- Manifest validation (kronus-app.json schema check)
+- MCP compliance test: Hub calls developer's MCP URL with tools/list to verify it responds
+- Asset upload: icon, screenshots → R2/S3
+
+**Agent assignment:**
+- `backend-infra` — API implementation
+- `/manifest-validate` (NEW skill) — used in submit flow
+
+**Verification:**
+- Submit app with manifest → pending review
+- Update app metadata
+- Publish new version
+- Analytics endpoint returns mock data
+- Manifest validation rejects invalid manifests
+- MCP compliance test pings developer URL
+
+### Step 3.4 — Health Check System [TODO]
+**Chat session: 14 | Estimated: 30 min**
+
+What to build:
+- `hub/src/gateway/health-check.ts` — Background job that pings developer MCP URLs
+- Every 5 min: send JSON-RPC ping to each published app's developer_mcp_url
+- Track consecutive failures (Redis counter)
+- 3 failures → mark app "degraded" in DB
+- 10 failures → mark app "offline", stop routing traffic
+- Recovery: 1 success → mark back to "published"
+
+**Agent assignment:**
+- `backend-infra` — implementation
+- `/test-gen` on health-check
+
+**Verification:**
+- Healthy app stays "published"
+- Unhealthy app transitions: published → degraded → offline
+- Recovered app goes back to published
+- Health status visible in admin API
+
+### Step 3.5 — Phase 2-3 Security Gate [TODO]
+**Chat session: 15 | Estimated: 45 min**
+
+**Team: `security-review`** (fan-out parallel scan)
+
+What to do:
+- `security-auditor` — SAST on all new relay + gateway code
+- `fuzzing-agent` — Fuzz gateway proxy (SSRF, header injection, path traversal, oversized payloads)
+- `fuzzing-agent` — Fuzz relay (malformed WS frames, auth bypass, message flooding)
+- `/dep-check` — Re-audit dependencies
+- `/secret-scan` — Check for hardcoded secrets
+- `code-reviewer` — Review relay + gateway code quality
+
+**Critical security checks:**
+- SSRF: Can a crafted app slug trick the gateway into requesting internal URLs?
+- Header injection: Can X-Kronus headers be spoofed by the user?
+- WebSocket auth bypass: Can unauthenticated messages be relayed?
+- Rate limit bypass: Can rate limits be circumvented?
+
+**Verification:**
+- Zero CRITICAL findings
+- Zero HIGH findings
+- All tests still pass after fixes
+- Fuzzing report clean
+
+---
+
+## Phase 4: App Installation & CLI (5.31b) [TODO]
+
+**Goal:** Users can install apps from the marketplace via CLI. Apps wire into Claude Code's mcp.json.
+
+### Step 4.1 — App Installation Flow [TODO]
+**Chat session: 16 | Estimated: 45 min**
+
+What to build:
+- `connect/src/app-manager.ts` — Install, uninstall, update, list installed apps
+- Install developer-hosted MCP: add entry to .claude/mcp.json with gateway URL + auth token
+- Install local package: download files, place in ~/.claude/marketplace/{app}/, wire into settings.json
+- Uninstall: remove mcp.json entry or marketplace files
+- Update: check for new versions, re-download/re-wire
+- Installed apps registry: ~/.kronus/installed-apps.json
+
+**Agent assignment:**
+- `backend-infra` — implementation
+- `/test-gen` on app-manager
+
+**Verification:**
+- Install MCP app → entry appears in .claude/mcp.json
+- Install local skill → files appear in ~/.claude/marketplace/
+- Uninstall removes everything cleanly
+- Update replaces old version
+- installed-apps.json tracks state
+
+### Step 4.2 — CLI Commands [TODO]
+**Chat session: 17 | Estimated: 45 min**
+
+What to build:
+- Full CLI via commander in `connect/src/cli.ts`:
+  - `kronus connect` — register instance (interactive)
+  - `kronus disconnect` — deregister
+  - `kronus apps` — list marketplace apps
+  - `kronus apps search <query>` — search
+  - `kronus install <app>` — install app
+  - `kronus uninstall <app>` — remove app
+  - `kronus apps update` — update all
+  - `kronus usage` — show usage stats
+  - `kronus status` — connection status, installed apps, relay health
+  - `kronus publish <dir>` — submit app (developer)
+
+**Agent assignment:**
+- `backend-infra` — CLI implementation
+- `/test-gen` on CLI commands
+
+**Verification:**
+- Each command works end-to-end against running Hub
+- Help text is clear and complete
+- Error messages are actionable
+- Non-interactive mode (--yes flag) for CI/scripts
+
+### Step 4.3 — Heartbeat & Token Refresh [TODO]
+**Chat session: 18 | Estimated: 30 min**
+
+What to build:
+- `connect/src/heartbeat.ts` — Background timer (every 1h, configurable)
+- Sends: instance_id, kronus_version, installed app list, aggregate usage
+- Receives: token refresh, revocation list, version warnings
+- Auto-refresh JWT before expiry (based on exp claim)
+- Graceful degradation: if Hub unreachable, cache last state, retry later
+
+**Agent assignment:**
+- `backend-infra` — implementation
+- `/test-gen` on heartbeat
+
+**Verification:**
+- Heartbeat fires on schedule
+- Hub receives and processes
+- Token refreshed before expiry
+- Works offline (cached state)
+
+---
+
+## Phase 5: Demo Apps (5.31c) [TODO]
+
+**Goal:** Two working marketplace apps that demonstrate the full flow.
+
+### Demo App 1: Smart Scraper
+
+**What it does:** AI-powered web scraping MCP server. Given a URL, extracts structured data.
+
+**Architecture:**
+```
+demo-apps/smart-scraper/
+├── src/
+│   ├── index.ts              — Bun HTTP server implementing Streamable HTTP MCP
+│   ├── tools/
+│   │   ├── scrape-url.ts     — Scrape single URL, return structured data
+│   │   ├── scrape-batch.ts   — Scrape multiple URLs in parallel
+│   │   └── extract-schema.ts — Extract data matching a user-defined schema
+│   ├── lib/
+│   │   ├── fetcher.ts        — HTTP fetching with retries, rate limiting
+│   │   ├── parser.ts         — HTML → structured data (using cheerio)
+│   │   └── ai-extract.ts     — LLM-assisted extraction (user's own key or stub)
+│   └── types.ts
+├── kronus-app.json           — Marketplace manifest
+├── package.json
+├── Dockerfile                — For developer self-hosting
+└── README.md
+```
+
+**MCP Tools exposed:**
+- `scrape_url(url, options?)` — Scrape a single URL
+- `scrape_batch(urls[], options?)` — Scrape multiple URLs
+- `extract_data(url, schema)` — Extract data matching a JSON schema
+
+**How it connects:**
+1. Developer (us) hosts it on Railway/Fly
+2. Registered in Hub with `developer_mcp_url: https://smart-scraper.kronus.tech/mcp`
+3. User installs: `kronus install smart-scraper`
+4. Claude Code gets MCP entry: `https://mcp.kronus.tech/apps/smart-scraper`
+5. User says "scrape this page" → Claude calls scrape_url → Gateway proxies → App responds
+
+### Demo App 2: Code Analyzer
+
+**What it does:** Codebase analysis MCP server. Given a GitHub repo URL or local path, analyzes structure, dependencies, patterns.
+
+**Architecture:**
+```
+demo-apps/code-analyzer/
+├── src/
+│   ├── index.ts              — Bun HTTP server implementing Streamable HTTP MCP
+│   ├── tools/
+│   │   ├── analyze-repo.ts   — Full repo analysis (structure, deps, patterns)
+│   │   ├── dependency-graph.ts — Generate dependency graph
+│   │   ├── find-patterns.ts  — Find code patterns (anti-patterns, duplicates)
+│   │   └── architecture-map.ts — Generate architecture diagram (text)
+│   ├── lib/
+│   │   ├── git-clone.ts      — Clone repos to temp dir
+│   │   ├── file-scanner.ts   — Walk directory tree, categorize files
+│   │   ├── dep-parser.ts     — Parse package.json, requirements.txt, go.mod, etc
+│   │   └── pattern-matcher.ts — Detect common patterns and anti-patterns
+│   └── types.ts
+├── kronus-app.json
+├── package.json
+├── Dockerfile
+└── README.md
+```
+
+**MCP Tools exposed:**
+- `analyze_repo(url_or_path)` — Full repository analysis
+- `dependency_graph(url_or_path)` — Dependency visualization
+- `find_patterns(url_or_path, pattern_types[])` — Find specific patterns
+- `architecture_map(url_or_path)` — Text-based architecture diagram
+
+### Step 5.1 — Smart Scraper [TODO]
+**Chat session: 19 | Estimated: 60 min**
+
+**Agent assignment:**
+- `backend-infra` — MCP server implementation
+- `ai-engineer` — AI extraction logic
+- `/test-gen` + `/test-run` on all tools
+
+**Verification:**
+- MCP server starts, responds to tools/list
+- scrape_url returns structured data
+- Works through the Hub gateway (end-to-end)
+- kronus-app.json validates
+- Dockerfile builds and runs
+
+### Step 5.2 — Code Analyzer [TODO]
+**Chat session: 20 | Estimated: 60 min**
+
+**Agent assignment:**
+- `backend-infra` — MCP server implementation
+- `ai-engineer` — pattern detection logic
+- `/test-gen` + `/test-run` on all tools
+
+**Verification:**
+- Same as Smart Scraper
+- Handles both GitHub URLs and local paths
+- Architecture map output is useful
+
+### Step 5.3 — Full E2E Integration [TODO]
+**Chat session: 21 | Estimated: 45 min**
+
+**The ultimate test:** Complete flow from user registration to using a marketplace app.
+
+```
+1. Start Hub server
+2. Start Smart Scraper (demo app)
+3. Register Smart Scraper in Hub marketplace
+4. kronus connect (register user + instance)
+5. kronus apps (see Smart Scraper listed)
+6. kronus install smart-scraper
+7. Check .claude/mcp.json has the entry
+8. Call scrape_url via Claude Code → goes through Gateway → Smart Scraper responds
+9. Check metering: usage recorded in Redis + Postgres
+10. kronus usage → shows 1 call
+11. kronus uninstall smart-scraper
+12. Verify cleanup
+```
+
+**Agent assignment:**
+- `integration-tester` (NEW) — full E2E test script
+- `security-auditor` — verify no data leaks in the chain
+- `/test-run` — execute
+
+**Verification:**
+- All 12 steps pass
+- Metering is accurate
+- No auth tokens leaked in logs
+- Clean install/uninstall
+
+---
+
+## Phase 6: Payments & Billing (5.32) [TODO]
+
+### Step 6.1 — Stripe Subscriptions [TODO]
+**Chat session: 22 | Estimated: 60 min**
+
+What to build:
+- `hub/src/billing/stripe.ts` — Create/manage subscriptions (Free/Pro/Enterprise)
+- `hub/src/billing/webhooks.ts` — Handle Stripe webhooks (subscription created/updated/cancelled/payment failed)
+- Webhook signature verification
+- Subscription status sync to DB
+- Plan changes: upgrade/downgrade mid-cycle
+
+**Agent assignment:**
+- `backend-infra` — Stripe integration
+- `security-auditor` — webhook verification, no sensitive data in logs
+
+### Step 6.2 — Stripe Connect (Developer Payouts) [TODO]
+**Chat session: 23 | Estimated: 45 min**
+
+What to build:
+- `hub/src/billing/connect.ts` — Onboard developers to Stripe Connect
+- Payout calculation: 70% developer / 30% Kronus
+- Monthly payout job: calculate → create transfer → record in payouts table
+- Developer payout dashboard data
+
+**Agent assignment:**
+- `backend-infra` — implementation
+
+### Step 6.3 — Billing Portal [TODO]
+**Chat session: 24 | Estimated: 30 min**
+
+What to build:
+- API endpoints for billing management
+- Stripe Customer Portal redirect (manage subscription, payment methods, invoices)
+- Usage summary endpoint (current period calls, cost projection)
+
+---
+
+## Phase 7: Admin & Review Pipeline (5.33a) [TODO]
+
+### Step 7.1 — Admin API [TODO]
+**Chat session: 25 | Estimated: 30 min**
+
+What to build:
+- `hub/src/routes/admin.ts` — Review queue, approve/reject, metrics
+- Admin auth (separate admin JWT claim or API key)
+- Platform metrics: total users, instances, apps, calls, revenue
+
+### Step 7.2 — App Review Pipeline [TODO]
+**Chat session: 26 | Estimated: 45 min**
+
+What to build:
+- Automated checks on app submission: manifest schema, MCP compliance test, response time
+- Review queue for manual inspection
+- Approve/reject with feedback message to developer
+- Auto-reject if MCP server doesn't respond within 10s
+
+---
+
+## Phase 8: Final Security Audit & Hardening [TODO]
+
+### Step 8.1 — Full Security Audit [TODO]
+**Chat session: 27 | Estimated: 60 min**
+
+**Team: `security-review`** (full team, all weapons)
+
+Audit scope:
+- All Hub API endpoints (auth bypass, injection, SSRF)
+- WebSocket relay (message flooding, auth bypass, connection hijacking)
+- MCP Gateway (SSRF, header injection, response smuggling)
+- JWT system (key management, token forgery, claim tampering)
+- Stripe webhooks (signature bypass, replay attacks)
+- Rate limiting (bypass, race conditions)
+- Database (SQL injection, data exposure)
+- Dependencies (known CVEs)
+- Secrets (hardcoded or leaked)
+
+**Agent assignment:**
+- `security-auditor` — full SAST scan
+- `fuzzing-agent` — adversarial input testing on ALL endpoints
+- `code-reviewer` — code quality + security patterns
+- `/dep-check` — dependency audit
+- `/secret-scan` — secrets check
+
+**Output:**
+- Numbered security report with severity ratings
+- Fix all CRITICAL + HIGH
+- Document MEDIUM with timeline
+- Sign off before any public deployment
+
+### Step 8.2 — Hardening [TODO]
+**Chat session: 28 | Estimated: 45 min**
+
+What to build/verify:
+- CORS: restrict to known origins
+- CSP headers on all responses
+- HTTPS enforcement (HSTS)
+- Request size limits
+- JSON parsing limits (prevent prototype pollution)
+- WebSocket frame size limits
+- Graceful shutdown (drain connections)
+- Structured error responses (no stack traces in production)
+- Audit logging (who did what when)
+
+---
+
+## Phase 9: Documentation & Developer Guide [TODO]
+
+### Step 9.1 — API Reference [TODO]
+**Chat session: 29 | Estimated: 30 min**
+
+- `docs/API-REFERENCE.md` — Full Hub API documentation
+- Every endpoint: method, path, auth, request body, response, errors
+- Examples with curl
+
+### Step 9.2 — Developer Guide [TODO]
+**Chat session: 30 | Estimated: 30 min**
+
+- `docs/DEVELOPER-GUIDE.md` — How to build and publish a marketplace app
+- MCP server starter template reference
+- Manifest format documentation
+- Publishing flow
+- Revenue and payout info
+
+---
+
+## Later Todos (Noted, Not in Scope)
+
+### Frontend (Separate Project)
+- [ ] Marketplace web UI at marketplace.kronus.tech (kronus-website repo)
+- [ ] Developer portal web UI
+- [ ] Dashboard marketplace tab (localhost:8420)
+- [ ] App detail pages with screenshots, reviews, install button
+- [ ] Billing management UI
+- **When:** After Phase 5 backend is stable. Create frontend task list then.
+- **Where:** `~/Desktop/par1k/kronus/kronus-website/`
+
+### Demo App Hosting
+- [ ] Deploy Smart Scraper to Railway/Fly
+- [ ] Deploy Code Analyzer to Railway/Fly
+- [ ] Register in production Hub
+- **When:** After Phase 8 security audit passes
+
+### MCP Starter Template
+- [ ] `kronus-mcp-starter` GitHub template repo
+- [ ] TypeScript + Python versions
+- [ ] Pre-configured with health endpoint, MCP compliance
+- **When:** Phase 7 (when developer flow is ready)
+
+### User-to-User Sharing (v5.33+)
+- [ ] Capability sharing via relay
+- [ ] Access control UI
+- [ ] Discovery
+- **When:** After marketplace proves product-market fit
+
+### Managed Hosting (v6+)
+- [ ] Docker container hosting for developer apps
+- [ ] Only if developer demand proves it
+- **When:** After 50+ developer applications where >30% ask for hosting
+
+### Cross-Instance Teams (v6+)
+- [ ] Shared subscriptions
+- [ ] Shared memory across instances
+- [ ] Task delegation
+- **When:** After enterprise customer demand
+
+---
+
+## Agent Usage Summary by Phase
+
+| Phase | Lead Agent | Supporting Agents | Skills Used |
+|-------|-----------|------------------|-------------|
+| 0 Setup | backend-infra | — | /test-gen |
+| 1 Auth | backend-infra | security-auditor | /test-gen, /test-run |
+| 2 Relay | backend-infra | hub-architect | /test-gen, /test-run |
+| 3 Gateway | backend-infra | hub-architect, security-auditor | /test-gen, /test-run, /manifest-validate |
+| 4 CLI | backend-infra | — | /test-gen, /test-run |
+| 5 Demo Apps | backend-infra | ai-engineer | /test-gen, /test-run |
+| 6 Payments | backend-infra | security-auditor | /test-gen |
+| 7 Admin | backend-infra | — | /test-gen |
+| 8 Security | security-auditor | fuzzing-agent, code-reviewer | /dep-check, /secret-scan, /test-run |
+| 9 Docs | — | — | — |
+
+### Phase Gates (Full Team Scans)
+
+| Gate | After Phase | Team | Focus |
+|------|-------------|------|-------|
+| Gate 1 | Phase 1 (Auth) | security-review | Auth bypass, JWT security |
+| Gate 2 | Phase 3 (Gateway) | security-review | SSRF, relay security, injection |
+| Gate 3 | Phase 8 (Final) | security-review + platform | Full audit + E2E integration |
+
+---
+
+## Estimated Timeline
+
+| Phase | Steps | Sessions | Focus |
+|-------|-------|----------|-------|
+| Phase 0: Setup | 0.1-0.4 | 2 | Scaffolding, DB, new agents |
+| Phase 1: Auth | 1.1-1.4 | 4 | JWT, users, instances, security gate |
+| Phase 2: Relay | 2.1-2.4 | 4 | WSS server, client, metering, integration |
+| Phase 3: Gateway | 3.1-3.5 | 5 | Proxy, app registry, developer API, health, security gate |
+| Phase 4: CLI | 4.1-4.3 | 3 | App install, CLI commands, heartbeat |
+| Phase 5: Demo Apps | 5.1-5.3 | 3 | Smart Scraper, Code Analyzer, E2E |
+| Phase 6: Payments | 6.1-6.3 | 3 | Stripe, Connect, billing portal |
+| Phase 7: Admin | 7.1-7.2 | 2 | Admin API, review pipeline |
+| Phase 8: Security | 8.1-8.2 | 2 | Full audit, hardening |
+| Phase 9: Docs | 9.1-9.2 | 2 | API reference, developer guide |
+| **Total** | **30 steps** | **~30 sessions** | |
+
+---
+
+*Start with Phase 0, Step 0.1. Read this file at the start of each session.*

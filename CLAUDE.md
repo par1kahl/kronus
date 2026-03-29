@@ -1,4 +1,17 @@
-# Par1kKronus v4.1 — Claude Code Operating System
+# Par1kKronus v4.1 → v5.3 — Claude Code Operating System
+
+## Active Work: v5.3 Platform & Marketplace
+
+**Architecture doc:** `docs/plan-5.30-v1.md` — federated platform architecture, protocol design, DB schema, API endpoints.
+**Build plan:** `docs/BUILD-PLAN-5.30.md` — step-by-step build plan (30 steps, 9 phases). Read BOTH before any v5.3 work. Update BUILD-PLAN after each step.
+
+**Branch:** `v5.3` (all 4 repos)
+
+**Vision:** Turn Kronus from a local tool into a connected platform with an app marketplace. Federated-first architecture — Hub is a trust layer (auth, payments, relay, metering), no server-side compute. Developer-hosted MCP apps, WebSocket relay for cross-instance connections, Stripe marketplace payments.
+
+**Phases:** 5.30 (Connect Protocol + Relay) → 5.31 (Hub Server + MCP Gateway) → 5.32 (Payments/Metering) → 5.33 (Ecosystem + User Sharing) → 5.34 (Optional Managed Hosting, v6+) → 5.35 (Teams/Enterprise, v6+)
+
+---
 
 ## Overview
 
