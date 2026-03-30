@@ -168,22 +168,29 @@ export class Indexer {
       .run(relPath);
   }
 
+  // BRAIN-008: Escape LIKE wildcards to prevent unintended pattern matching
+  private escapeLike(s: string): string {
+    return s.replace(/[%_\\]/g, "\\$&");
+  }
+
   // Resolve [[wikilink]] target to a node id — tries path, alias, title
   resolveWikilink(target: string): IdRow | null {
+    const escaped = this.escapeLike(target);
+
     // 1. Exact path match: ends with /<target>.md or is <target>.md
     const byPath = this.db
       .query<IdRow, [string, string]>(
-        "SELECT id FROM nodes WHERE path LIKE ? OR path = ?"
+        "SELECT id FROM nodes WHERE path LIKE ? ESCAPE '\\' OR path = ?"
       )
-      .get(`%/${target}.md`, `${target}.md`);
+      .get(`%/${escaped}.md`, `${target}.md`);
     if (byPath) return byPath;
 
     // 2. Alias match (JSON array contains the target string)
     const byAlias = this.db
       .query<IdRow, [string]>(
-        "SELECT id FROM nodes WHERE aliases LIKE ?"
+        "SELECT id FROM nodes WHERE aliases LIKE ? ESCAPE '\\'"
       )
-      .get(`%"${target}"%`);
+      .get(`%"${escaped}"%`);
     if (byAlias) return byAlias;
 
     // 3. Case-insensitive title match
@@ -270,11 +277,12 @@ export class Indexer {
     if (tags.length === 0) return;
 
     for (const tag of tags) {
+      const escapedTag = this.escapeLike(tag);
       const others = this.db
         .query<IdRow, [number, string]>(
-          "SELECT id FROM nodes WHERE id != ? AND tags LIKE ?"
+          "SELECT id FROM nodes WHERE id != ? AND tags LIKE ? ESCAPE '\\'"
         )
-        .all(nodeId, `%"${tag}"%`);
+        .all(nodeId, `%"${escapedTag}"%`);
 
       for (const other of others) {
         this.db
