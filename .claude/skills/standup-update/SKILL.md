@@ -29,6 +29,12 @@ Then output a standup update in this exact format:
 - [any issues detected, or "None"]
 ```
 
+## Project Notes (v5.4)
+
+If brain-mcp tools are available:
+1. Call brain_recent with para_type=project, days=1
+2. Include recently modified project notes in the standup
+
 Also provide a **one-liner version** at the end for quick pasting into Slack/chat.
 
 Keep it concise. 2-3 bullets per section max. Use commit messages to infer what was done — don't just list file names.
