@@ -95,9 +95,14 @@ export function brainUpdate(
   return { path: params.path, updated: true };
 }
 
+// BRAIN-005: Escape regex metacharacters in key before constructing RegExp
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 // Replace a single-line frontmatter key value
 function patchFmField(lines: string[], key: string, value: string): string[] {
-  const keyRe = new RegExp(`^${key}:`);
+  const keyRe = new RegExp(`^${escapeRegex(key)}:`);
   const idx = lines.findIndex((l) => keyRe.test(l));
   if (idx >= 0) {
     lines[idx] = `${key}: ${value}`;
@@ -109,7 +114,7 @@ function patchFmField(lines: string[], key: string, value: string): string[] {
 
 // Remove a frontmatter field (including multi-line list blocks)
 function removeFmField(lines: string[], key: string): string[] {
-  const keyRe = new RegExp(`^${key}:`);
+  const keyRe = new RegExp(`^${escapeRegex(key)}:`);
   const result: string[] = [];
   let skip = false;
 

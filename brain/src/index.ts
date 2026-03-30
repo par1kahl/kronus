@@ -411,6 +411,12 @@ const uiServer = Bun.serve({
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
 
+    // BRAIN-004: Validate Origin header — reject cross-origin requests
+    const origin = req.headers.get("origin");
+    if (origin && origin !== `http://localhost:${config.uiPort}`) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
     if (req.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
     }
