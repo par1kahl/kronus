@@ -34,4 +34,14 @@ Then output a morning briefing in this format:
 - [any detected issues, or "None"]
 ```
 
+## Second Brain Activity (v5.4)
+
+If brain-mcp tools are available, include in the briefing:
+1. Call brain_map to get overall brain health score and stats
+2. Call brain_recent with days=1 to get notes modified in the last 24h
+3. Include in the output:
+   - Brain Health: {health_score}%
+   - Notes Modified (24h): {count}
+   - Orphan Notes: {orphan_count} (suggest linking)
+
 Keep it scannable — someone should read this in 30 seconds. If $ARGUMENTS specifies a path, use that directory.
