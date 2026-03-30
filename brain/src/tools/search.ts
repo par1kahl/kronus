@@ -107,7 +107,13 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
   sql += " ORDER BY score LIMIT ?";
   sqlParams.push(limit);
 
-  const rows = db.query<SearchRow, (string | number)[]>(sql).all(...sqlParams);
+  // BRAIN-001: Catch FTS5 syntax errors — return sanitized message, not raw SQLite error
+  let rows: SearchRow[];
+  try {
+    rows = db.query<SearchRow, (string | number)[]>(sql).all(...sqlParams);
+  } catch {
+    return { results: [], total: 0, query: params.query, error: "Invalid search query syntax" };
+  }
 
   // Tag filter applied post-query since tags are JSON
   let filtered: SearchRow[] = rows;

@@ -406,6 +406,7 @@ const corsHeaders = {
 
 const uiServer = Bun.serve({
   port: config.uiPort,
+  hostname: "127.0.0.1", // BRAIN-009: bind localhost only
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
@@ -491,9 +492,10 @@ const uiServer = Bun.serve({
           { status: 400, headers: corsHeaders }
         );
       }
-      // Path traversal guard
-      const abs = resolve(config.brainRoot, path);
-      if (!abs.startsWith(resolve(config.brainRoot))) {
+      // BRAIN-002: Path traversal guard with trailing slash to prevent prefix collision
+      const root = resolve(config.brainRoot);
+      const abs = resolve(root, path);
+      if (!abs.startsWith(root + "/")) {
         return Response.json(
           { error: "invalid path" },
           { status: 400, headers: corsHeaders }

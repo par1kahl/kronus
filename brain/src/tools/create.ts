@@ -39,24 +39,29 @@ export function brainCreate(
     throw new Error(`File already exists: ${finalRelPath}`);
   }
 
+  // BRAIN-003: Sanitize values before writing into YAML frontmatter
+  function yamlEscape(s: string): string {
+    return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  }
+
   // Build frontmatter
   const now = new Date().toISOString();
   const tags = params.tags ?? [];
   const lines: string[] = [
     "---",
-    `title: "${params.title}"`,
+    `title: "${yamlEscape(params.title)}"`,
     `created: ${now}`,
   ];
 
   if (tags.length > 0) {
     lines.push("tags:");
     for (const tag of tags) {
-      lines.push(`  - ${tag}`);
+      lines.push(`  - ${yamlEscape(tag)}`);
     }
   }
 
   if (params.status) {
-    lines.push(`status: ${params.status}`);
+    lines.push(`status: "${yamlEscape(params.status)}"`);
   }
 
   lines.push("---", "");

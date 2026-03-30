@@ -44,13 +44,18 @@ export function brainUpdate(
     body = fmMatch[2] ?? "";
   }
 
+  // BRAIN-006: Sanitize values before writing into YAML
+  function yamlEscape(s: string): string {
+    return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  }
+
   // Patch frontmatter fields
   if (params.title !== undefined) {
-    fmLines = patchFmField(fmLines, "title", `"${params.title}"`);
+    fmLines = patchFmField(fmLines, "title", `"${yamlEscape(params.title)}"`);
   }
 
   if (params.status !== undefined) {
-    fmLines = patchFmField(fmLines, "status", params.status);
+    fmLines = patchFmField(fmLines, "status", `"${yamlEscape(params.status)}"`);
   }
 
   if (params.tags !== undefined) {
