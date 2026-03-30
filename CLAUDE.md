@@ -17,7 +17,7 @@
 
 Par1kKronus is a hybrid agent + skill system for AI engineering, full-stack development, security auditing, lead generation, and business automation. It runs globally on macOS via Claude Code.
 
-**Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 9 MCP servers + 4 teams + hooks + Telegram daemon.
+**Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 10 MCP servers + 4 teams + hooks + Telegram daemon.
 
 ## Telegram Daemon (v4.1)
 
@@ -88,7 +88,7 @@ Node.js/Bun daemon that turns Telegram into a full control plane:
 | /test | test-gen → test-run | Generate + execute tests |
 | /audit | security-auditor + dep-check + secret-scan | Security audit pipeline |
 
-## MCP Servers (9)
+## MCP Servers (10)
 
 | Server | Type | Purpose |
 |--------|------|---------|
@@ -101,6 +101,7 @@ Node.js/Bun daemon that turns Telegram into a full control plane:
 | Notion | stdio | Knowledge base, project docs |
 | Slack | http | Client communication |
 | Linear | http | Issue tracking |
+| brain | stdio | Knowledge graph second brain (v5.4) |
 
 ## Teams (4 — agent swarm configs)
 
