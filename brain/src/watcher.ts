@@ -19,7 +19,7 @@ export class BrainWatcher {
         this.debounce(abs, () => this.handleChange(abs, event, indexer));
       }
     );
-    console.log(`[brain] Watching ${brainRoot} for changes`);
+    console.error(`[brain] Watching ${brainRoot} for changes`);
   }
 
   stop(): void {
@@ -46,11 +46,11 @@ export class BrainWatcher {
   private handleChange(abs: string, event: string, indexer: Indexer): void {
     if (event === "rename" && !existsSync(abs)) {
       indexer.removeFile(abs);
-      console.log(`[brain] Removed: ${abs}`);
+      console.error(`[brain] Removed: ${abs}`);
     } else {
       try {
         const changed = indexer.indexFile(abs);
-        if (changed) console.log(`[brain] Indexed: ${abs}`);
+        if (changed) console.error(`[brain] Indexed: ${abs}`);
       } catch (err) {
         // File may have been deleted between the event and the read — ignore
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
