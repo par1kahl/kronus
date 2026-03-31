@@ -397,6 +397,15 @@ function selectNodeByPath(path) {
   if (n) selectNode(n);
 }
 
+function selectNodeByTitle(title) {
+  const lower = title.toLowerCase();
+  const n = allNodes.find(n =>
+    n.title.toLowerCase() === lower ||
+    n.path.toLowerCase().includes(lower.replace(/\s+/g, '-'))
+  );
+  if (n) selectNode(n);
+}
+
 // ─── Close detail ─────────────────────────────────────────────────────────────
 
 function closeDetail() {
@@ -494,11 +503,16 @@ function renderMarkdown(md) {
   text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
 
-  // Links [[wikilink]]
-  text = text.replace(/\[\[([^\]]+)\]\]/g, '<span class="wikilink">$1</span>');
+  // Links [[wikilink]] — onclick navigates graph
+  text = text.replace(/\[\[([^\]]+)\]\]/g, '<span class="wikilink" onclick="selectNodeByTitle(\'$1\')">$1</span>');
 
-  // Links [text](url)
-  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  // Links [text](url) — .md links navigate graph, others open externally
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
+    if (href.endsWith('.md') || !href.includes('://')) {
+      return `<span class="wikilink" onclick="selectNodeByPath('${href.replace(/'/g, "\\'")}')">${label}</span>`;
+    }
+    return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+  });
 
   // Unordered lists
   text = text.replace(/^- (.+)$/gm, '<li>$1</li>');
