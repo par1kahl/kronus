@@ -74,8 +74,10 @@ function renderGraph(nodes, edges) {
   const svg = d3.select('#graph');
   svg.selectAll('*').remove();
 
-  const width  = svg.node().clientWidth  || window.innerWidth;
-  const height = svg.node().clientHeight || window.innerHeight - 80;
+  // Use parent container size, fallback to window — handles iframe embed
+  const container = svg.node().parentElement;
+  const width  = container?.clientWidth  || svg.node().clientWidth  || window.innerWidth;
+  const height = container?.clientHeight || svg.node().clientHeight || (window.innerHeight - 76);
 
   // Zoom container
   const g = svg.append('g');
@@ -533,13 +535,12 @@ function escAttr(str) {
 
 // ─── Resize observer ─────────────────────────────────────────────────────────
 
+let resizeDebounce;
 new ResizeObserver(() => {
-  if (!simulation) return;
-  const svg = document.getElementById('graph');
-  const w = svg.clientWidth;
-  const h = svg.clientHeight;
-  simulation.force('center', d3.forceCenter(w / 2, h / 2));
-  simulation.alpha(0.1).restart();
+  clearTimeout(resizeDebounce);
+  resizeDebounce = setTimeout(() => {
+    if (allNodes.length > 0) renderGraph(allNodes, allEdges);
+  }, 200);
 }).observe(document.getElementById('graph'));
 
 // ─── Deep linking via URL hash ────────────────────────────────────────────────
