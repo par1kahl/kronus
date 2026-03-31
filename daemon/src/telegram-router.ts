@@ -35,6 +35,7 @@ export class TelegramRouter {
       onQuestion: this.handleQuestion.bind(this),
       onError: this.handleError.bind(this),
       onSessionEnd: this.handleSessionEnd.bind(this),
+      onTyping: this.handleTyping.bind(this),
     }
 
     this.sessionManager = new SessionManager(callbacks, logger, sessionTimeoutMs)
@@ -1153,6 +1154,15 @@ export class TelegramRouter {
     } catch {
       this.logger.error(`Failed to send error to ${groupId}: ${error}`)
     }
+  }
+
+  /** Callback: typing indicator */
+  private async handleTyping(groupId: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      await this.bot.api.sendChatAction(chatId, "typing")
+    } catch { /* best effort */ }
   }
 
   /** Callback: session ended */
