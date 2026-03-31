@@ -9,26 +9,31 @@
 </head>
 <body>
   <header>
-    <h1>Knowledge Graph</h1>
-    <input type="search" id="search" placeholder="Search notes..." />
-    <span id="search-feedback"></span>
-    <div id="source-filters">
-      <button class="source-filter active" data-source="all">All</button>
-      <button class="source-filter" data-source="personal">My Notes</button>
-      <button class="source-filter" data-source="project">AI Memories</button>
+    <div id="header-top">
+      <h1>Knowledge Graph</h1>
+      <input type="search" id="search" placeholder="Search notes..." />
+      <span id="search-feedback"></span>
+      <div style="flex:1"></div>
+      <button id="theme-toggle" title="Toggle theme">
+        <svg id="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg id="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
     </div>
-    <div id="filters">
-      <button class="filter active" data-type="all">All</button>
-      <button class="filter" data-type="project" style="--color: #3b82f6">Active Work</button>
-      <button class="filter" data-type="area" style="--color: #22c55e">Topics</button>
-      <button class="filter" data-type="resource" style="--color: #f59e0b">Reference</button>
-      <button class="filter" data-type="archive" style="--color: #6b7280">Archive</button>
-      <button class="filter" data-type="orphan" style="--color: #ef4444">Unconnected</button>
+    <div id="header-filters">
+      <div id="source-filters">
+        <button class="source-filter active" data-source="all">All</button>
+        <button class="source-filter" data-source="personal">My Notes</button>
+        <button class="source-filter" data-source="project">AI Memories</button>
+      </div>
+      <div id="filters">
+        <button class="filter active" data-type="all">All</button>
+        <button class="filter" data-type="project" style="--color: #3b82f6">Active</button>
+        <button class="filter" data-type="area" style="--color: #22c55e">Topics</button>
+        <button class="filter" data-type="resource" style="--color: #f59e0b">Reference</button>
+        <button class="filter" data-type="archive" style="--color: #6b7280">Archive</button>
+        <button class="filter" data-type="orphan" style="--color: #ef4444">Unlinked</button>
+      </div>
     </div>
-    <button id="theme-toggle" title="Toggle theme">
-      <svg id="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-      <svg id="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
   </header>
 
   <main>
