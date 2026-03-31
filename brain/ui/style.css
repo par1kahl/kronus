@@ -207,6 +207,37 @@ aside.hidden {
 }
 #detail-links li:hover { text-decoration: underline; }
 
+/* Content preview */
+#detail-content {
+  padding: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--color-app-bg);
+  border: 1px solid var(--color-app-border);
+  max-height: 300px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-app-text);
+}
+#detail-content.hidden { display: none; }
+#detail-content h1 { font-size: 14px; font-weight: 700; margin: 8px 0 4px; color: var(--color-app-text); }
+#detail-content h2 { font-size: 13px; font-weight: 600; margin: 8px 0 4px; color: var(--color-app-text); }
+#detail-content h3 { font-size: 12px; font-weight: 600; margin: 6px 0 3px; color: var(--color-app-text-muted); }
+#detail-content h4 { font-size: 11px; font-weight: 600; margin: 4px 0 2px; color: var(--color-app-text-muted); }
+#detail-content p { margin: 4px 0; }
+#detail-content ul { padding-left: 16px; margin: 4px 0; }
+#detail-content li { margin: 2px 0; }
+#detail-content pre { background: var(--color-app-card); padding: 6px 8px; border-radius: 4px; overflow-x: auto; font-size: 11px; margin: 4px 0; }
+#detail-content code.inline { background: var(--color-app-card); padding: 1px 4px; border-radius: 2px; font-size: 11px; }
+#detail-content strong { color: var(--color-app-text); }
+#detail-content a { color: var(--color-accent); text-decoration: underline; }
+#detail-content .wikilink { color: var(--color-accent); cursor: pointer; }
+#detail-content .wikilink:hover { text-decoration: underline; }
+#detail-content table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 11px; }
+#detail-content td { padding: 3px 6px; border: 1px solid var(--color-app-border); }
+.content-error { color: var(--color-danger); font-size: 11px; }
+
 #detail-actions {
   margin-top: 14px;
   display: flex;
@@ -266,10 +297,18 @@ aside.hidden {
   stroke-width: 1.5;
 }
 .node circle:hover { stroke-width: 2.5; }
+.node circle.selected {
+  stroke: var(--color-accent) !important;
+  stroke-width: 3 !important;
+  stroke-opacity: 1 !important;
+  stroke-dasharray: none !important;
+  filter: drop-shadow(0 0 6px var(--color-accent));
+}
 .node text {
   font-size: 9px;
   fill: var(--color-app-text-muted);
-  pointer-events: none;
+  pointer-events: all;
+  cursor: pointer;
   user-select: none;
 }
 .node .para-label {
