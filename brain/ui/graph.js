@@ -229,8 +229,29 @@ function renderGraph(nodes, edges) {
     node.attr('transform', d => `translate(${d.x ?? 0},${d.y ?? 0})`);
   });
 
-  // Select pending deep-link node after simulation stabilizes
+  // After simulation stabilizes: zoom to fit all nodes + handle deep-links
   simulation.on('end', () => {
+    // Zoom to fit all nodes with padding
+    if (nodes.length > 0) {
+      const pad = 40;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        if (n.x < minX) minX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y > maxY) maxY = n.y;
+      }
+      const bw = maxX - minX + pad * 2;
+      const bh = maxY - minY + pad * 2;
+      const scale = Math.min(width / bw, height / bh, 2); // cap at 2x
+      const tx = width / 2 - (minX + maxX) / 2 * scale;
+      const ty = height / 2 - (minY + maxY) / 2 * scale;
+      svg.transition().duration(500).call(
+        zoom.transform,
+        d3.zoomIdentity.translate(tx, ty).scale(scale)
+      );
+    }
+
     if (pendingSelectNode) {
       selectNode(pendingSelectNode);
       pendingSelectNode = null;
