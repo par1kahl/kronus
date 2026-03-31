@@ -39,9 +39,13 @@ async function init() {
   const orphan_count  = t.orphans ?? mapData.orphan_count  ?? 0;
   const health        = mapData.health_score ?? 0;
 
+  // Count by source
+  const personalCount = allNodes.filter(n => (n.source_root ?? 'personal') === 'personal').length;
+  const projectCount = allNodes.filter(n => (n.source_root ?? 'personal') === 'project').length;
+
   document.getElementById('stats').innerHTML =
-    `<span class="counts">${total_nodes} notes · ${total_edges} edges · ${orphan_count} orphans</span>` +
-    `<span class="health" data-tip="Your notes aren't linked yet. Connect them by mentioning one note inside another using [[note name]]. The more connections, the higher the score.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
+    `<span class="counts">${personalCount} personal · ${projectCount} project · ${total_edges} edges</span>` +
+    `<span class="health" data-tip="Your brain has ${personalCount} personal notes and ${projectCount} project memories. Connect personal notes with [[note name]] to increase health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
   renderGraph(allNodes, allEdges);
   setupFilters();
