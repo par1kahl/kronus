@@ -31,11 +31,17 @@ export class TelegramRouter {
 
     const callbacks: SessionCallbacks = {
       onText: this.handleText.bind(this),
+      onStreamText: async (_groupId: string, _partial: string) => { /* streaming handled by onText */ },
+      onStreamEnd: async (_groupId: string) => { /* no-op */ },
       onStatus: this.handleStatus.bind(this),
       onQuestion: this.handleQuestion.bind(this),
       onError: this.handleError.bind(this),
-      onSessionEnd: this.handleSessionEnd.bind(this),
+      onReaction: this.handleReaction.bind(this),
       onTyping: this.handleTyping.bind(this),
+      onFileSend: this.handleFileSend.bind(this),
+      onActivity: (_groupId: string, _type: string, _data: Record<string, unknown>) => { /* activity tracking */ },
+      onPermissionDenied: this.handlePermissionDenied.bind(this),
+      onSessionEnd: this.handleSessionEnd.bind(this),
     }
 
     this.sessionManager = new SessionManager(callbacks, logger, sessionTimeoutMs)
@@ -1163,6 +1169,39 @@ export class TelegramRouter {
     try {
       await this.bot.api.sendChatAction(chatId, "typing")
     } catch { /* best effort */ }
+  }
+
+  /** Callback: reaction emoji on a message */
+  private async handleReaction(groupId: string, messageId: number, emoji: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      await this.bot.api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }])
+    } catch { /* reactions may not be supported */ }
+  }
+
+  /** Callback: send a file */
+  private async handleFileSend(groupId: string, filePath: string, _caption: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      const { InputFile } = await import("grammy")
+      await this.bot.api.sendDocument(chatId, new InputFile(filePath))
+    } catch (err) {
+      this.logger.error(`Failed to send file to ${groupId}: ${err}`)
+    }
+  }
+
+  /** Callback: permission denied */
+  private async handlePermissionDenied(groupId: string, denials: import("./types").PermissionDenial[], _lastMessage: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      const summary = denials.map(d => `• ${d.tool_name}: denied`).join("\n")
+      await this.bot.api.sendMessage(chatId, `⚠️ Some actions were blocked:\n${summary}`)
+    } catch {
+      this.logger.error(`Failed to send permission denial to ${groupId}`)
+    }
   }
 
   /** Callback: session ended */
