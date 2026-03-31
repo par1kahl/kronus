@@ -39,8 +39,9 @@ async function init() {
   const orphan_count  = t.orphans ?? mapData.orphan_count  ?? 0;
   const health        = mapData.health_score ?? 0;
 
-  document.getElementById('stats').textContent =
-    `${total_nodes} notes · ${total_edges} edges · ${orphan_count} orphans · Health: ${(health * 100).toFixed(0)}%`;
+  document.getElementById('stats').innerHTML =
+    `<span class="counts">${total_nodes} notes · ${total_edges} edges · ${orphan_count} orphans</span>` +
+    `<span class="health">Health: ${(health * 100).toFixed(0)}%</span>`;
 
   renderGraph(allNodes, allEdges);
   setupFilters();
@@ -136,7 +137,14 @@ function renderGraph(nodes, edges) {
   node.append('text')
     .text(d => d.title.length > 22 ? d.title.slice(0, 20) + '…' : d.title)
     .attr('dx', d => nodeRadius(d, degree) + 4)
-    .attr('dy', 4);
+    .attr('dy', 2);
+
+  // PARA type label below title
+  node.append('text')
+    .attr('class', 'para-label')
+    .text(d => d.para_type.toUpperCase())
+    .attr('dx', d => nodeRadius(d, degree) + 4)
+    .attr('dy', 12);
 
   // ── Events ────────────────────────────────────────────────────────────────
   node
@@ -175,8 +183,7 @@ function nodeOpacity(d) {
 }
 
 function lighten(hex) {
-  // Add alpha transparency to the stroke for a glow-like effect
-  return hex + 'aa';
+  return hex + 'cc';
 }
 
 // ─── Tooltip ──────────────────────────────────────────────────────────────────
@@ -198,7 +205,7 @@ function showTooltip(event, d) {
   el.innerHTML =
     `<strong>${d.title}</strong><br>` +
     `${d.para_type} · ${d.word_count ?? 0} words` +
-    (tagStr ? `<br><span style="color:#a78bfa;font-size:11px">${tagStr}</span>` : '');
+    (tagStr ? `<br><span style="color:#F97316;font-size:10px">${tagStr}</span>` : '');
   el.style.display = 'block';
   moveTooltip(event);
 }
@@ -224,9 +231,11 @@ async function selectNode(d) {
 
   document.getElementById('detail-title').textContent = d.title;
   document.getElementById('detail-meta').innerHTML =
-    `<strong>${d.para_type}</strong> · ${d.word_count ?? 0} words` +
-    (d.status ? ` · ${d.status}` : '') +
-    (d.modified_at ? `<br>Modified: ${new Date(d.modified_at).toLocaleDateString()}` : '');
+    `<div class="meta-row"><span class="meta-label">Type</span><span class="meta-value">${d.para_type.toUpperCase()}</span></div>` +
+    `<div class="meta-row"><span class="meta-label">Path</span><span class="meta-value">${d.path}</span></div>` +
+    `<div class="meta-row"><span class="meta-label">Words</span><span class="meta-value">${d.word_count ?? 0}</span></div>` +
+    (d.status ? `<div class="meta-row"><span class="meta-label">Status</span><span class="meta-value">${d.status}</span></div>` : '') +
+    (d.modified_at ? `<div class="meta-row"><span class="meta-label">Modified</span><span class="meta-value">${new Date(d.modified_at).toLocaleDateString()}</span></div>` : '');
 
   document.getElementById('detail-tags').innerHTML =
     (d.tags || []).map(t => `<span>#${t}</span>`).join('');
@@ -397,26 +406,56 @@ function setupFilters() {
 // ─── Search ───────────────────────────────────────────────────────────────────
 
 function setupSearch() {
+  const feedback = document.getElementById('search-feedback');
+  const input = document.getElementById('search');
   let debounce;
-  document.getElementById('search').addEventListener('input', e => {
+
+  function clearSearch() {
+    input.value = '';
+    feedback.textContent = '';
+    feedback.className = '';
+    d3.selectAll('.node circle').attr('opacity', d => nodeOpacity(d));
+    d3.selectAll('.node text').attr('opacity', 1);
+    d3.selectAll('.node .para-label').attr('opacity', 1);
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') clearSearch();
+  });
+
+  input.addEventListener('input', e => {
     clearTimeout(debounce);
     debounce = setTimeout(async () => {
       const q = e.target.value.trim();
 
       if (!q) {
-        // Restore full opacity on all nodes
-        d3.selectAll('.node circle').attr('opacity', d => nodeOpacity(d));
+        clearSearch();
         return;
       }
 
       try {
         const result = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}`).then(r => r.json());
-        const matchPaths = new Set((result.results || []).map(r => r.path));
+        const matches = result.results || [];
+        const matchPaths = new Set(matches.map(r => r.path));
+
+        if (matches.length === 0) {
+          feedback.textContent = 'No results';
+          feedback.className = 'danger';
+        } else {
+          feedback.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+          feedback.className = '';
+        }
+
         d3.selectAll('.node circle')
-          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.08);
+          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.06);
         d3.selectAll('.node text')
-          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.05);
-      } catch { /* ignore network errors during search */ }
+          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.04);
+        d3.selectAll('.node .para-label')
+          .attr('opacity', d => matchPaths.has(d.path) ? 1 : 0.04);
+      } catch {
+        feedback.textContent = 'Search unavailable';
+        feedback.className = 'danger';
+      }
     }, 300);
   });
 }
