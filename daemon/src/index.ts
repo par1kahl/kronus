@@ -15,6 +15,7 @@ import { join } from "path"
 import { homedir } from "os"
 import { loadDaemonConfig, Logger } from "./config"
 import { TelegramRouter } from "./telegram-router"
+import { startApiServer } from "./api"
 
 const PID_FILE = join(homedir(), ".claude", "channels", "telegram", "daemon.pid")
 
@@ -115,10 +116,13 @@ async function main(): Promise<void> {
     logger.error(`Uncaught exception: ${err}`)
   })
 
-  // Start
+  // Start dashboard API + Telegram bot
   try {
+    startApiServer(router.getSessionManager(), logger)
+    logger.info("Dashboard API started on :8420")
+
     await router.start()
-    console.log("Daemon started successfully. Press Ctrl+C to stop.\n")
+    console.log("Kronus started. Dashboard: http://localhost:8420\n")
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     logger.error(`Failed to start: ${msg}`)
