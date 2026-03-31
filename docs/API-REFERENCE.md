@@ -1,7 +1,7 @@
 # Kronus Hub API Reference
 
 **Version:** 5.3.0
-**Base URL:** `https://hub.kronus.dev` (or your self-hosted `HUB_URL`)
+**Base URL:** `https://hub.kronus.tech` (or your self-hosted `HUB_URL`)
 
 ---
 
@@ -122,7 +122,7 @@ Basic liveness check. No authentication required.
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/health
+curl https://hub.kronus.tech/health
 ```
 
 ---
@@ -168,7 +168,7 @@ Create a new user account. Returns an access token and refresh token immediately
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/auth/register \
+curl -X POST https://hub.kronus.tech/auth/register \
   -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com","name":"Alice","password":"correct-horse-battery"}'
 ```
@@ -215,7 +215,7 @@ The response time is constant regardless of whether the email exists (timing-saf
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/auth/login \
+curl -X POST https://hub.kronus.tech/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com","password":"correct-horse-battery"}'
 ```
@@ -252,7 +252,7 @@ Exchange a valid refresh token for a new access token. Refresh tokens are not ro
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/auth/refresh \
+curl -X POST https://hub.kronus.tech/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refresh_token":"eyJ..."}'
 ```
@@ -283,7 +283,7 @@ Returns the Hub's Ed25519 public key in JWK Set format. Use this to verify Hub-i
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/.well-known/jwks.json
+curl https://hub.kronus.tech/.well-known/jwks.json
 ```
 
 ---
@@ -341,7 +341,7 @@ The returned `access_token` contains `instance_id` in its payload. Use this toke
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/instances/register \
+curl -X POST https://hub.kronus.tech/instances/register \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{"public_key":"<ed25519-pubkey>","kronus_version":"5.3.0","os":"darwin 25.3.0"}'
@@ -382,7 +382,7 @@ Body may be empty `{}`.
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/instances/heartbeat \
+curl -X POST https://hub.kronus.tech/instances/heartbeat \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{"kronus_version":"5.3.1"}'
@@ -409,7 +409,7 @@ Deregister and permanently delete an instance. Only the owning user can delete t
 
 **curl example:**
 ```bash
-curl -X DELETE https://hub.kronus.dev/instances/inst_01jq... \
+curl -X DELETE https://hub.kronus.tech/instances/inst_01jq... \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -462,7 +462,7 @@ List published marketplace apps. Supports filtering, search, sorting, and cursor
 
 **curl example:**
 ```bash
-curl "https://hub.kronus.dev/apps?sort=new&type=developer_mcp&limit=10"
+curl "https://hub.kronus.tech/apps?sort=new&type=developer_mcp&limit=10"
 ```
 
 ---
@@ -516,7 +516,7 @@ Note: `developer_mcp_url` is intentionally excluded from the public response (in
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/apps/my-mcp-server
+curl https://hub.kronus.tech/apps/my-mcp-server
 ```
 
 ---
@@ -536,7 +536,7 @@ Install an app for the authenticated user. For paid apps, an active subscription
 ```json
 {
   "install_type": "gateway",
-  "gateway_url": "https://hub.kronus.dev/mcp/my-mcp-server",
+  "gateway_url": "https://hub.kronus.tech/mcp/my-mcp-server",
   "access_token": "eyJ...",
   "app": {
     "id": "app_01jq...",
@@ -589,7 +589,7 @@ Install an app for the authenticated user. For paid apps, an active subscription
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/apps/my-mcp-server/install \
+curl -X POST https://hub.kronus.tech/apps/my-mcp-server/install \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -628,7 +628,7 @@ Subscribe to a paid app. Creates or reactivates a subscription record. Stripe in
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/apps/my-mcp-server/subscribe \
+curl -X POST https://hub.kronus.tech/apps/my-mcp-server/subscribe \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -702,7 +702,7 @@ For `developer_mcp` type apps, the Hub performs:
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/developer/apps \
+curl -X POST https://hub.kronus.tech/developer/apps \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{
@@ -762,7 +762,7 @@ At least one field must be provided.
 
 **curl example:**
 ```bash
-curl -X PUT https://hub.kronus.dev/developer/apps/app_01jq... \
+curl -X PUT https://hub.kronus.tech/developer/apps/app_01jq... \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{"description":"New description with at least twenty characters here."}'
@@ -812,7 +812,7 @@ Publish a new version of an existing app. Version strings must be semver and uni
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/developer/apps/app_01jq.../versions \
+curl -X POST https://hub.kronus.tech/developer/apps/app_01jq.../versions \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{"version":"1.2.0","changelog":"Fixed a critical bug in the search tool."}'
@@ -851,7 +851,7 @@ Returns aggregated usage statistics for all apps owned by the authenticated deve
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/developer/analytics \
+curl https://hub.kronus.tech/developer/analytics \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -887,7 +887,7 @@ Returns the authenticated developer's payout history, ordered by most recent fir
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/developer/payouts \
+curl https://hub.kronus.tech/developer/payouts \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -952,7 +952,7 @@ Forward a JSON-RPC request to the developer's MCP server. Times out after 30 sec
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/mcp/my-mcp-server \
+curl -X POST https://hub.kronus.tech/mcp/my-mcp-server \
   -H "Authorization: Bearer eyJ..." \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"tools/list","id":1,"params":{}}'
@@ -975,7 +975,7 @@ Open an SSE stream from the developer's MCP server. The response is piped direct
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/mcp/my-mcp-server \
+curl https://hub.kronus.tech/mcp/my-mcp-server \
   -H "Authorization: Bearer eyJ..." \
   -H "Accept: text/event-stream" \
   --no-buffer
@@ -1009,7 +1009,7 @@ Returns the authenticated user's current plan and Stripe billing status.
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/billing/subscription \
+curl https://hub.kronus.tech/billing/subscription \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -1045,7 +1045,7 @@ After the user completes payment, Stripe sends a webhook to `POST /billing/webho
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/billing/subscribe/pro \
+curl -X POST https://hub.kronus.tech/billing/subscribe/pro \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -1073,7 +1073,7 @@ Generate a Stripe Customer Portal URL for the authenticated user to manage their
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/billing/portal \
+curl https://hub.kronus.tech/billing/portal \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -1100,7 +1100,7 @@ Returns the authenticated user's MCP call usage for the current calendar month.
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/billing/usage \
+curl https://hub.kronus.tech/billing/usage \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -1178,7 +1178,7 @@ List all apps currently in `review` status, waiting for admin approval.
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/admin/apps/review \
+curl https://hub.kronus.tech/admin/apps/review \
   -H "X-Admin-Key: your-admin-key"
 ```
 
@@ -1225,7 +1225,7 @@ Approve an app in review. Before approving, the Hub re-validates the stored mani
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/admin/apps/app_01jq.../approve \
+curl -X POST https://hub.kronus.tech/admin/apps/app_01jq.../approve \
   -H "X-Admin-Key: your-admin-key"
 ```
 
@@ -1267,7 +1267,7 @@ Reject an app with feedback. The app's status is set back to `draft` so the deve
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/admin/apps/app_01jq.../reject \
+curl -X POST https://hub.kronus.tech/admin/apps/app_01jq.../reject \
   -H "X-Admin-Key: your-admin-key" \
   -H "Content-Type: application/json" \
   -d '{"reason":"The mcp.tools array is empty. Add at least one tool definition."}'
@@ -1311,7 +1311,7 @@ Suspend a published or degraded app, making it immediately unavailable to all us
 
 **curl example:**
 ```bash
-curl -X POST https://hub.kronus.dev/admin/apps/app_01jq.../suspend \
+curl -X POST https://hub.kronus.tech/admin/apps/app_01jq.../suspend \
   -H "X-Admin-Key: your-admin-key" \
   -H "Content-Type: application/json" \
   -d '{"reason":"Violates ToS section 4.2"}'
@@ -1341,7 +1341,7 @@ Platform-wide aggregate counters. Returns current counts across users, instances
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/admin/metrics \
+curl https://hub.kronus.tech/admin/metrics \
   -H "X-Admin-Key: your-admin-key"
 ```
 
@@ -1380,7 +1380,7 @@ The background health checker probes all `developer_mcp_url` endpoints every 5 m
 
 **curl example:**
 ```bash
-curl https://hub.kronus.dev/admin/health \
+curl https://hub.kronus.tech/admin/health \
   -H "X-Admin-Key: your-admin-key"
 ```
 
@@ -1400,7 +1400,7 @@ Connect with an instance-scoped access token (must include `instance_id` claim).
 
 **Option A — Query parameter (simpler):**
 ```
-wss://hub.kronus.dev/relay/connect?token=eyJ...
+wss://hub.kronus.tech/relay/connect?token=eyJ...
 ```
 
 **Option B — Authorization header:**
@@ -1541,7 +1541,7 @@ The server responds to WebSocket ping frames with pong at the transport level. A
 
 ```javascript
 const ws = new WebSocket(
-  "wss://hub.kronus.dev/relay/connect?token=eyJ..."
+  "wss://hub.kronus.tech/relay/connect?token=eyJ..."
 );
 
 ws.onopen = () => {

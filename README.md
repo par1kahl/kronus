@@ -26,6 +26,8 @@ Your AI second brain. It remembers your decisions, connects to your tools, and s
 
 Kronus doesn't replace you with AI. It integrates AI into how you already work. The AI executes. You decide.
 
+Kronus isn't just for developers. A professor builds a grading system through Telegram. A banker creates a portfolio dashboard with a voice command. A doctor builds a patient tracker. Claude Code writes the code. They describe the outcome. Through Telegram, a dashboard, and voice, anyone gets Claude Code's full building power. No terminal required.
+
 Start a task from your desk. Pick it up on your phone while walking to lunch. Your teammate's Kronus is in the same Telegram group, already caught up. Their context, your context, shared project memory. No sync issues. No re-explaining. Just one smooth experience across devices and people.
 
 Under the hood, it's powered by Claude Code. Full reasoning, full terminal access, full building power. Kronus adds the memory, the connections, the team layer, and a dashboard that puts everything under one roof.
@@ -59,6 +61,7 @@ What Kronus can do. Personalized agents and skills from a setup interview. Team 
 - Skills: single-command workflows. /test-gen, /upwork-proposal, /secret-scan, /seo-article, /dep-check, and more.
 - Team swarms: engineering, security, business, content. One command spawns coordinated parallel agents.
 - Cost routing: Haiku for extraction, Sonnet for implementation, Opus for orchestration only.
+- Professional templates: the setup interview adapts to any profession. Agents for medical research, financial analysis, legal review, academic work. Not a fixed developer toolbox.
 
 ### Shield
 
@@ -71,7 +74,7 @@ Security is architecture, not a checkbox. Scope guard, local-first infrastructur
 
 ### Dashboard
 
-Your control center. Sessions panel, brain panel, projects panel. Accessible to everyone, not just developers.
+Your control center. Sessions, brain, projects. Designed for everyone: developers check agent logs, managers track costs, clients view project status, professors monitor their tools.
 
 - Sessions: live activity feed, real-time token cost tracking, agent logs with file access details.
 - Brain: knowledge graph visualization, todo list, journal entries, memory search.
@@ -85,7 +88,9 @@ Other AI tools do one edit per prompt. Kronus executes complete pipelines.
 
 <!-- Workflow diagram placeholder -->
 
-This is real. [Krontent](https://github.com/par1kahl/krontent) is a production app built this way: AI-powered carousel generator with Telegram approval workflow and local rendering. One prompt triggers the full pipeline. [kron-demo](https://github.com/par1kahl/kron-demo) extends the same model to video. Same pattern: Telegram, local compute, team collaboration. The Kronus app ecosystem is growing.
+This is real. [Krontent](https://github.com/par1kahl/krontent) is a production app built this way: a full AI content factory with 6 content types, 72 components, and 13 platform export formats. V6.0 with 221 passing tests. [Kron-demo](https://github.com/par1kahl/kron-demo) applies the same pattern to product demo videos: 18 Remotion components, 9 layouts, and an AI video analysis pipeline that turns raw screen recordings into polished demos. The Kronus app ecosystem is growing.
+
+This same power extends beyond code. A professor says "build me a test generator for my course." A consultant says "create a proposal template that pulls from our past projects." Claude Code builds it. Kronus delivers it through whatever interface they prefer.
 
 ---
 
@@ -138,8 +143,8 @@ Everything runs locally on your machine with your own Claude Code subscription. 
 
 Kronus is not just one tool. It's a growing ecosystem:
 
-- **[Krontent](https://github.com/par1kahl/krontent)** - AI carousel generator with Telegram approval workflow
-- **[kron-demo](https://github.com/par1kahl/kron-demo)** - AI video generation with the same local-first pattern
+- **[Krontent](https://github.com/par1kahl/krontent)** - AI content factory. 6 content types (carousel, single post, slide reel, kinetic typography, data storytelling, talking head), 72 components, 13 platform formats, Remotion rendering. V6.0
+- **[kron-demo](https://github.com/par1kahl/kron-demo)** - AI demo video platform. 18 Remotion components, 9 layouts, video analysis pipeline, MCP server. Record your screen, AI builds a polished demo
 - **Kronus Hub** (v5.3) - App marketplace with MCP gateway, WebSocket relay, Stripe billing
 - **Kronus Brain** (v5.4) - Knowledge graph second brain with SQLite indexing and D3 visualization
 
@@ -153,8 +158,13 @@ Kronus is not just one tool. It's a growing ecosystem:
 | v5.0 | Open source, install wizard, Docker deployment | Shipped |
 | v5.3 | Hub server, marketplace, MCP gateway, Stripe billing | Built, entering beta |
 | v5.4 | Knowledge graph second brain, SQLite indexer, D3 UI | Architecture complete |
+| v6.1 | Voice Mode, scheduled tasks, notification digests | Planned |
+| v6.2 | Computer Use agent, natural language dashboard, GUI recipes | Planned |
+| v6.3 | Professional templates, cross-instance memory, professional tool ecosystem | Planned |
+| v6.4 | Policy engine, client portal, approval delegation | Planned |
+| v6.5 | Multi-channel (Slack, Discord), OpenClaw integration | Planned |
 
-Hub UI and marketplace frontend are next. Content is being released. Beta invites going out.
+v5.x focuses on Hub marketplace and knowledge graph. v6.x brings voice, Computer Use, professional templates, and multi-channel support. Making Claude Code accessible to every profession.
 
 ---
 
