@@ -660,7 +660,7 @@ describe("POST /auth/refresh — happy path", () => {
     expect((body["access_token"] as string).split(".").length).toBe(3);
   });
 
-  it("does not return a new refresh_token (only access_token)", async () => {
+  it("returns a new refresh_token alongside access_token (HUB-04 rotation)", async () => {
     // Arrange
     const { signRefreshToken } = await import("../../src/auth/jwt.js");
     const refreshToken = await signRefreshToken("krn_usr_testuser0001");
@@ -672,8 +672,9 @@ describe("POST /auth/refresh — happy path", () => {
     );
     const body = await response.json() as Record<string, unknown>;
 
-    // Assert — refresh endpoint only issues a new access token
-    expect(body["refresh_token"]).toBeUndefined();
+    // Assert — refresh endpoint now issues both tokens (HUB-04 rotation)
+    expect(typeof body["access_token"]).toBe("string");
+    expect(typeof body["refresh_token"]).toBe("string");
   });
 });
 
