@@ -46,8 +46,8 @@ async function init() {
   const projectCount = allNodes.filter(n => (n.source_root ?? 'personal') === 'project').length;
 
   document.getElementById('stats').innerHTML =
-    `<span class="counts">${personalCount} personal · ${projectCount} project · ${total_edges} edges</span>` +
-    `<span class="health" data-tip="Your brain has ${personalCount} personal notes and ${projectCount} project memories. Connect personal notes with [[note name]] to increase health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
+    `<span class="counts">${personalCount} notes · ${projectCount} memories · ${total_edges} connections</span>` +
+    `<span class="health" data-tip="You have ${personalCount} personal notes and ${projectCount} AI conversation memories. Link notes to each other with [[note name]] to build stronger connections and improve health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
   renderGraph(allNodes, allEdges);
   setupSourceFilters();
@@ -68,11 +68,18 @@ function showEmptyState(message) {
   const height = svg.node().clientHeight || window.innerHeight - 80;
   svg.append('text')
     .attr('x', width / 2)
-    .attr('y', height / 2)
+    .attr('y', height / 2 - 10)
     .attr('text-anchor', 'middle')
     .attr('fill', 'rgba(255,255,255,0.25)')
     .attr('font-size', '14px')
     .text(message);
+  svg.append('text')
+    .attr('x', width / 2)
+    .attr('y', height / 2 + 14)
+    .attr('text-anchor', 'middle')
+    .attr('fill', 'rgba(255,255,255,0.15)')
+    .attr('font-size', '11px')
+    .text('Try a different filter or create some notes');
 }
 
 // ─── Graph render ─────────────────────────────────────────────────────────────
@@ -182,12 +189,20 @@ function renderGraph(nodes, edges) {
       return deg > 3 ? '10px' : deg > 0 ? '9px' : '8px';
     });
 
-  // PARA type + source label below title
+  // Category + source label below title
+  const PARA_LABELS = {
+    project: 'Active',
+    area: 'Topic',
+    resource: 'Reference',
+    archive: 'Archived',
+    inbox: 'New',
+  };
   node.append('text')
     .attr('class', 'para-label')
     .text(d => {
-      const src = d.source_root === 'project' ? 'PRJ' : '';
-      return src ? `${d.para_type.toUpperCase()} · ${src}` : d.para_type.toUpperCase();
+      const label = PARA_LABELS[d.para_type] || d.para_type;
+      const src = d.source_root === 'project' ? ' · AI' : '';
+      return label + src;
     })
     .attr('dx', d => nodeRadius(d, degree) + 3)
     .attr('dy', 11);
@@ -256,7 +271,7 @@ function showTooltip(event, d) {
   const el = ensureTooltip();
   const tags = d.tags || [];
   const tagStr = tags.length ? tags.map(t => '#' + t).join(' ') : '';
-  const source = d.source_root === 'project' ? '📁 project' : '🧠 personal';
+  const source = d.source_root === 'project' ? '📁 AI memory' : '🧠 your note';
   el.innerHTML =
     `<strong>${d.title}</strong><br>` +
     `${d.para_type} · ${d.word_count ?? 0} words · ${source}` +
@@ -285,14 +300,15 @@ async function selectNode(d) {
   detail.classList.remove('hidden');
 
   document.getElementById('detail-title').textContent = d.title;
-  const sourceLabel = d.source_root === 'project' ? 'Project Memory' : 'Personal Brain';
+  const sourceLabel = d.source_root === 'project' ? 'AI Memory' : 'Your Note';
+  const DETAIL_PARA = { project: 'Active Work', area: 'Topic', resource: 'Reference', archive: 'Archived', inbox: 'New' };
   document.getElementById('detail-meta').innerHTML =
     `<div class="meta-row"><span class="meta-label">Source</span><span class="meta-value source-badge ${d.source_root ?? 'personal'}">${sourceLabel}</span></div>` +
-    `<div class="meta-row"><span class="meta-label">Type</span><span class="meta-value">${d.para_type.toUpperCase()}</span></div>` +
-    `<div class="meta-row"><span class="meta-label">Path</span><span class="meta-value">${d.path}</span></div>` +
-    `<div class="meta-row"><span class="meta-label">Words</span><span class="meta-value">${d.word_count ?? 0}</span></div>` +
+    `<div class="meta-row"><span class="meta-label">Category</span><span class="meta-value">${DETAIL_PARA[d.para_type] || d.para_type}</span></div>` +
+    `<div class="meta-row"><span class="meta-label">Location</span><span class="meta-value">${d.path}</span></div>` +
+    `<div class="meta-row"><span class="meta-label">Size</span><span class="meta-value">${d.word_count ?? 0} words</span></div>` +
     (d.status ? `<div class="meta-row"><span class="meta-label">Status</span><span class="meta-value">${d.status}</span></div>` : '') +
-    (d.modified_at ? `<div class="meta-row"><span class="meta-label">Modified</span><span class="meta-value">${new Date(d.modified_at).toLocaleDateString()}</span></div>` : '');
+    (d.modified_at ? `<div class="meta-row"><span class="meta-label">Last changed</span><span class="meta-value">${new Date(d.modified_at).toLocaleDateString()}</span></div>` : '');
 
   document.getElementById('detail-tags').innerHTML =
     (d.tags || []).map(t => `<span>#${t}</span>`).join('');

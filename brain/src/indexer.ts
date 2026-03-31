@@ -377,13 +377,28 @@ export class Indexer {
   }
 
   // Infer PARA type from path prefix or frontmatter type (for project memories)
+  // Supports standard PARA folders AND profession-specific folder names
   private inferParaType(relPath: string, sourceLabel: string, frontmatter: Record<string, unknown>): string {
     // Personal brain: infer from directory structure
     if (sourceLabel === "personal") {
-      if (relPath.startsWith("Projects/")) return "project";
-      if (relPath.startsWith("Areas/")) return "area";
-      if (relPath.startsWith("Resources/")) return "resource";
-      if (relPath.startsWith("Archive/")) return "archive";
+      const topFolder = relPath.split("/")[0]?.toLowerCase() ?? "";
+
+      // Standard PARA
+      if (topFolder === "projects") return "project";
+      if (topFolder === "areas") return "area";
+      if (topFolder === "resources") return "resource";
+      if (topFolder === "archive") return "archive";
+
+      // Profession-specific → project type
+      if (["cases", "clients", "courses", "drafts", "operations", "grants"].includes(topFolder)) return "project";
+
+      // Profession-specific → area type
+      if (["strategy", "contacts", "study-notes", "research-notes", "legal-research"].includes(topFolder)) return "area";
+
+      // Profession-specific → resource type
+      if (["templates", "papers", "literature-reviews", "research", "knowledge-base",
+           "proposals", "published", "ideas", "assignments", "notes"].includes(topFolder)) return "resource";
+
       return "inbox";
     }
 
