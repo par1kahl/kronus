@@ -59,23 +59,23 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_search",
       description:
-        "Full-text search across all notes in the knowledge graph using BM25 scoring. Empty query returns recent notes.",
+        "Search your notes and memories. Finds relevant content across everything you've saved. Leave query empty to see recent notes.",
       inputSchema: {
         type: "object",
         properties: {
-          query: { type: "string", description: "Search query (FTS5 syntax supported)" },
+          query: { type: "string", description: "What to search for" },
           filters: {
             type: "object",
             properties: {
               para_type: {
                 type: "string",
                 enum: ["project", "area", "resource", "archive", "inbox"],
-                description: "Filter by PARA type",
+                description: "Filter by category: project (active work), area (ongoing topics), resource (reference material), archive (completed)",
               },
               tags: {
                 type: "array",
                 items: { type: "string" },
-                description: "Filter: notes must include ALL of these tags",
+                description: "Only show notes with ALL of these tags",
               },
               status: {
                 type: "string",
@@ -84,13 +84,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
               source: {
                 type: "string",
                 enum: ["personal", "project"],
-                description: "Filter by source: 'personal' (second brain) or 'project' (Claude project memories)",
+                description: "Filter by where it came from: 'personal' (your notes) or 'project' (memories from AI conversations)",
               },
             },
           },
           limit: {
             type: "number",
-            description: "Max results to return (default 10, max 50)",
+            description: "How many results to show (default 10, max 50)",
           },
         },
         required: ["query"],
@@ -99,13 +99,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_graph",
       description:
-        "Get a node's full graph context: outlinks, backlinks, tag neighbors, and dangling links.",
+        "See how a note connects to other notes — what it links to, what links to it, and related topics.",
       inputSchema: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Relative path of the note (e.g. Projects/my-note.md)",
+            description: "Path to the note (e.g. Projects/my-note.md)",
           },
         },
         required: ["path"],
@@ -113,11 +113,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: "brain_backlinks",
-      description: "List all notes that link to a given note via [[wikilinks]].",
+      description: "Find all notes that reference a specific note — see where it's mentioned.",
       inputSchema: {
         type: "object",
         properties: {
-          path: { type: "string", description: "Relative path of the target note" },
+          path: { type: "string", description: "Path to the note" },
         },
         required: ["path"],
       },
@@ -125,11 +125,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_outlinks",
       description:
-        "List all notes that a given note links to, plus its unresolved (dangling) links.",
+        "See what a note references — all the other notes and topics it connects to.",
       inputSchema: {
         type: "object",
         properties: {
-          path: { type: "string", description: "Relative path of the source note" },
+          path: { type: "string", description: "Path to the note" },
         },
         required: ["path"],
       },
@@ -137,66 +137,66 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_tags",
       description:
-        "With no tag: returns the full tag index with counts. With a tag: returns all notes containing that tag.",
+        "Browse notes by tag. Without a specific tag, shows all tags and how many notes use each one.",
       inputSchema: {
         type: "object",
         properties: {
-          tag: { type: "string", description: "Tag to filter by (omit for full index)" },
-          limit: { type: "number", description: "Max results (default 100)" },
+          tag: { type: "string", description: "Tag to browse (leave empty to see all tags)" },
+          limit: { type: "number", description: "How many results (default 100)" },
         },
       },
     },
     {
       name: "brain_recent",
-      description: "List recently modified notes, with optional days/type/source filters.",
+      description: "See recently changed notes. Filter by time period, category, or source.",
       inputSchema: {
         type: "object",
         properties: {
           days: {
             type: "number",
-            description: "Only notes modified in the last N days",
+            description: "Only show notes changed in the last N days",
           },
           para_type: {
             type: "string",
             enum: ["project", "area", "resource", "archive", "inbox"],
-            description: "Filter by PARA type",
+            description: "Filter by category",
           },
           source: {
             type: "string",
             enum: ["personal", "project"],
-            description: "Filter by source: 'personal' or 'project'",
+            description: "Filter: 'personal' (your notes) or 'project' (AI conversation memories)",
           },
-          limit: { type: "number", description: "Max results (default 20, max 100)" },
+          limit: { type: "number", description: "How many results (default 20, max 100)" },
         },
       },
     },
     {
       name: "brain_create",
       description:
-        "Create a new note in the knowledge graph with generated frontmatter. Immediately indexes the file.",
+        "Create a new note. Saves it to your knowledge base and makes it searchable immediately.",
       inputSchema: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Relative path within brainRoot (e.g. Projects/new-idea.md)",
+            description: "Where to save it (e.g. Projects/new-idea.md or Cases/smith-v-jones.md)",
           },
-          title: { type: "string", description: "Note title" },
+          title: { type: "string", description: "Title of the note" },
           content: {
             type: "string",
-            description: "Markdown body content (defaults to # Title placeholder)",
+            description: "The note content in markdown",
           },
           tags: {
             type: "array",
             items: { type: "string" },
-            description: "Tags to add to frontmatter",
+            description: "Tags for organizing (e.g. ['urgent', 'client-a'])",
           },
           para_type: {
             type: "string",
             enum: ["project", "area", "resource", "archive", "inbox"],
-            description: "PARA category (inferred from path if omitted)",
+            description: "Category (usually auto-detected from the folder)",
           },
-          status: { type: "string", description: "Status field for frontmatter" },
+          status: { type: "string", description: "Status (e.g. active, draft, done)" },
         },
         required: ["path", "title"],
       },
@@ -204,25 +204,25 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_update",
       description:
-        "Update an existing note's frontmatter or content. Reads first to preserve unchanged fields.",
+        "Edit an existing note — change its title, content, tags, or status. Preserves anything you don't change.",
       inputSchema: {
         type: "object",
         properties: {
-          path: { type: "string", description: "Relative path of the note to update" },
-          title: { type: "string", description: "New title (updates frontmatter)" },
+          path: { type: "string", description: "Path to the note to edit" },
+          title: { type: "string", description: "New title" },
           content: {
             type: "string",
-            description: "Replaces body content entirely if provided",
+            description: "Replace the entire content",
           },
           tags: {
             type: "array",
             items: { type: "string" },
-            description: "Replaces tags in frontmatter if provided",
+            description: "Replace tags",
           },
-          status: { type: "string", description: "Replaces or adds status in frontmatter" },
+          status: { type: "string", description: "Update status" },
           append: {
             type: "string",
-            description: "Appends text to the end of the note (instead of replacing content)",
+            description: "Add text to the end (instead of replacing everything)",
           },
         },
         required: ["path"],
@@ -231,38 +231,38 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_orphans",
       description:
-        "Find notes that have no incoming or outgoing links — isolated nodes in the graph.",
+        "Find notes that aren't connected to anything else — isolated ideas that might need linking.",
       inputSchema: {
         type: "object",
         properties: {
           para_type: {
             type: "string",
             enum: ["project", "area", "resource", "archive", "inbox"],
-            description: "Filter orphans by PARA type",
+            description: "Filter by category",
           },
           source: {
             type: "string",
             enum: ["personal", "project"],
-            description: "Filter by source: 'personal' or 'project'",
+            description: "Filter: 'personal' or 'project'",
           },
-          limit: { type: "number", description: "Max results (default 50, max 200)" },
+          limit: { type: "number", description: "How many results (default 50, max 200)" },
         },
       },
     },
     {
       name: "brain_clusters",
       description:
-        "Find connected clusters of notes using Union-Find. Returns components sorted by size.",
+        "Find groups of related notes that are connected to each other. Shows the biggest clusters first.",
       inputSchema: {
         type: "object",
         properties: {
           min_size: {
             type: "number",
-            description: "Minimum cluster size to include (default 2)",
+            description: "Minimum group size to show (default 2)",
           },
           limit: {
             type: "number",
-            description: "Max clusters to return (default 20, max 100)",
+            description: "How many groups to show (default 20, max 100)",
           },
         },
       },
@@ -270,7 +270,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_map",
       description:
-        "Get an aggregate overview of the knowledge graph: counts, PARA breakdown, top tags, hubs, and health score.",
+        "See an overview of everything in your knowledge base — how many notes, how they're organized, top topics, and overall health.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -279,17 +279,17 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_path",
       description:
-        "Find the shortest path between two notes using BFS over all edges. Max depth 6.",
+        "Find how two notes are connected — trace the path of links between them.",
       inputSchema: {
         type: "object",
         properties: {
           source: {
             type: "string",
-            description: "Relative path of the source note",
+            description: "Starting note path",
           },
           target: {
             type: "string",
-            description: "Relative path of the target note",
+            description: "Destination note path",
           },
         },
         required: ["source", "target"],
@@ -298,12 +298,12 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: "brain_suggest",
       description:
-        "Suggest related notes scored by shared tags (40%), shared outlinks (35%), and shared backlinks (25%).",
+        "Find notes related to a specific note — based on shared topics, links, and references.",
       inputSchema: {
         type: "object",
         properties: {
-          path: { type: "string", description: "Relative path of the note to find suggestions for" },
-          limit: { type: "number", description: "Max suggestions (default 10, max 50)" },
+          path: { type: "string", description: "Path to the note you want suggestions for" },
+          limit: { type: "number", description: "How many suggestions (default 10, max 50)" },
         },
         required: ["path"],
       },
