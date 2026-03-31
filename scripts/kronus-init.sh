@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# kronus-init.sh — Initialize a project for Telegram routing
+# kronus-init.sh — Connect a Telegram group to a project folder
 # Usage: kronus-init --group <group_id> [--name <name>] [--mode <permissionMode>]
 
 set -euo pipefail
@@ -15,22 +15,26 @@ usage() {
   cat <<EOF
 Usage: kronus-init --group <group_id> [options]
 
+Connect a Telegram group to a project folder so you can work on it from your phone.
+
 Options:
-  --group <id>    Telegram group ID (required, e.g., -1001234567890)
-  --name <name>   Project name (default: directory basename)
-  --mode <mode>   Permission mode: default, acceptEdits, plan, bypassPermissions
-                  (default: acceptEdits)
-  --path <path>   Project path (default: current directory)
+  --group <id>    Telegram group ID (required)
+  --name <name>   Project name (default: folder name)
+  --mode <mode>   How much the AI can do without asking:
+                    default      — asks before most actions
+                    acceptEdits  — can edit files, asks for other actions (recommended)
+                    plan         — shows a plan first, then asks to proceed
+  --path <path>   Project folder (default: current directory)
 
 How to find your group ID:
   1. Add @raw_data_bot to your Telegram group
   2. Send any message in the group
-  3. The bot will reply with the chat ID (negative number starting with -100)
+  3. The bot replies with the chat ID (a negative number)
   4. Remove @raw_data_bot after getting the ID
 
 Examples:
   kronus-init --group -1001234567890
-  kronus-init --group -1001234567890 --name "my-project" --mode acceptEdits
+  kronus-init --group -1001234567890 --name "my-project"
 
 EOF
   exit 1
@@ -146,12 +150,11 @@ fi
 echo "$PROJECTS" > "${PROJECTS_FILE}.tmp"
 mv "${PROJECTS_FILE}.tmp" "$PROJECTS_FILE"
 
-log_success "Project mapped:"
-log_info "  Name: ${PROJECT_NAME}"
-log_info "  Path: ${PROJECT_PATH}"
-log_info "  Group: ${GROUP_ID}"
-log_info "  Mode: ${PERMISSION_MODE}"
-log_info "  Tools: Read, Write, Edit, Glob, Grep, Bash"
+log_success "Connected!"
+log_info "  Project: ${PROJECT_NAME}"
+log_info "  Folder:  ${PROJECT_PATH}"
+log_info "  Group:   ${GROUP_ID}"
+log_info "  AI can:  read, write, edit files (mode: ${PERMISSION_MODE})"
 
 # Check if group is in access.json
 if [[ -f "$ACCESS_FILE" ]]; then
@@ -178,5 +181,6 @@ fi
 echo ""
 log_info "Next steps:"
 log_info "  1. Add the bot to your Telegram group (if not already)"
-log_info "  2. Register the group: /telegram:access group add ${GROUP_ID}"
-log_info "  3. Start the daemon: ./scripts/kronus-daemon.sh start"
+log_info "  2. Allow the group: /telegram:access group add ${GROUP_ID}"
+log_info "  3. Start Kronus: ~/.claude/daemon/scripts/kronus-daemon.sh start"
+log_info "  4. Send a message in the group — the AI will respond!"
