@@ -136,8 +136,10 @@ brain_outlinks
 
 ## Launch Checklist
 
-- [ ] Test v5.3 Hub with Docker Compose (scripts/test-local.sh)
-- [ ] Wire brain-mcp into .claude/mcp.json
+- [x] Wire brain-mcp into .claude/mcp.json
+- [x] Fix all 6 deferred security findings (HUB-23, HUB-04, HUB-67, HUB-53, HUB-39/58, HUB-22)
+- [x] Sync v5.4 to kronus user template repo
+- [ ] Test v5.3 Hub with Docker Compose (needs Docker Desktop)
 - [ ] Deploy Hub to Hetzner VPS
 - [ ] Deploy demo apps to Railway/Fly
 - [ ] Configure Stripe with real keys
