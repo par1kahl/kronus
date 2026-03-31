@@ -399,21 +399,29 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const uiDir = join(__dirname, "..", "ui");
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": `http://localhost:${config.uiPort}`,
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-};
+// Allow brain UI (:4242) and daemon dashboard (:8420) origins
+const ALLOWED_ORIGINS = new Set([
+  `http://localhost:${config.uiPort}`,
+  "http://localhost:8420",
+]);
 
 const uiServer = Bun.serve({
   port: config.uiPort,
-  hostname: "127.0.0.1", // BRAIN-009: bind localhost only
+  hostname: "127.0.0.1",
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
 
-    // BRAIN-004: Validate Origin header — reject cross-origin requests
+    // CORS: allow brain UI + daemon dashboard origins
     const origin = req.headers.get("origin");
-    if (origin && origin !== `http://localhost:${config.uiPort}`) {
+    const corsOrigin = origin && ALLOWED_ORIGINS.has(origin) ? origin : `http://localhost:${config.uiPort}`;
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": corsOrigin,
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+    };
+
+    // Reject unknown cross-origin requests
+    if (origin && !ALLOWED_ORIGINS.has(origin)) {
       return new Response("Forbidden", { status: 403 });
     }
 
