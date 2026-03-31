@@ -5,6 +5,7 @@ import { registerConnection, unregisterConnection, getConnection } from "./conne
 import { meterCall } from "./metering.js";
 import { checkRelayRateLimit } from "../lib/rate-limit.js";
 import { verifyToken } from "../auth/jwt.js";
+import { getRedis } from "../lib/redis.js";
 import { createLogger } from "../lib/logger.js";
 
 const logger = createLogger("relay");
@@ -148,21 +149,36 @@ export async function handleRelayUpgrade(
     return null;
   }
 
-  // Extract token from ?token= query param or Authorization header
-  const token =
-    url.searchParams.get("token") ??
-    req.headers.get("Authorization")?.replace("Bearer ", "");
+  // HUB-22: Prefer one-time ticket over raw token in URL
+  const ticket = url.searchParams.get("ticket");
+  const token = req.headers.get("Authorization")?.replace("Bearer ", "")
+    ?? url.searchParams.get("token"); // fallback for backward compat
 
-  if (!token) {
-    return new Response("Missing authentication token", { status: 401 });
-  }
-
-  // Verify JWT — jose throws on invalid/expired tokens
   let payload: Awaited<ReturnType<typeof verifyToken>>;
-  try {
-    payload = await verifyToken(token);
-  } catch {
-    return new Response("Invalid or expired token", { status: 401 });
+
+  if (ticket) {
+    // Exchange ticket for connection info from Redis
+    const redis = getRedis();
+    const ticketData = await redis.get(`relay:ticket:${ticket}`);
+    if (!ticketData) {
+      return new Response("Invalid or expired ticket", { status: 401 });
+    }
+    // Delete ticket immediately (one-time use)
+    await redis.del(`relay:ticket:${ticket}`);
+    try {
+      payload = JSON.parse(ticketData) as Awaited<ReturnType<typeof verifyToken>>;
+    } catch {
+      return new Response("Corrupt ticket data", { status: 500 });
+    }
+  } else if (token) {
+    // Direct JWT verification (Authorization header or legacy ?token=)
+    try {
+      payload = await verifyToken(token);
+    } catch {
+      return new Response("Invalid or expired token", { status: 401 });
+    }
+  } else {
+    return new Response("Missing authentication — use ticket or Authorization header", { status: 401 });
   }
 
   // HUB-24: Reject refresh tokens — only access tokens can open relay connections
