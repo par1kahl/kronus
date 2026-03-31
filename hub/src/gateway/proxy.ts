@@ -12,6 +12,7 @@ const logger = createLogger("gateway:proxy");
 // ---------------------------------------------------------------------------
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
+const MAX_SSE_STREAM_MS = 3_600_000; // HUB-53: 1 hour max SSE stream duration
 
 // HUB-45: Allowlist for upstream Content-Type values
 const SAFE_CONTENT_TYPES = [
@@ -171,6 +172,10 @@ gatewayRoutes.get("/:slug", async (c) => {
     });
 
     clearTimeout(timeout);
+
+    // HUB-53: Set max stream duration timeout (1h) — initial fetch timeout is cleared,
+    // this ensures the SSE stream can't run indefinitely
+    const streamTimeout = setTimeout(() => controller.abort(), MAX_SSE_STREAM_MS);
 
     // Meter the GET as 0 payload bytes (no request body)
     meterCall(user.sub, user.sub, app.slug, 0).catch((err: unknown) => {

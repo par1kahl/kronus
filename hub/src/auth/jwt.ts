@@ -1,6 +1,7 @@
 import * as jose from "jose";
 import { getConfig } from "../lib/config.js";
 import { createLogger } from "../lib/logger.js";
+import { getRedis } from "../lib/redis.js";
 
 const logger = createLogger("auth");
 
@@ -62,6 +63,7 @@ export async function signAccessToken(payload: AccessTokenPayload): Promise<stri
     .setIssuer(config.HUB_URL)
     .setAudience("kronus-mesh")
     .setIssuedAt()
+    .setJti(crypto.randomUUID()) // HUB-23: unique token ID for revocation
     .setExpirationTime("1h")
     .sign(signingKey);
 }
@@ -74,8 +76,16 @@ export async function signRefreshToken(userId: string): Promise<string> {
     .setIssuer(config.HUB_URL)
     .setAudience("kronus-mesh")
     .setIssuedAt()
+    .setJti(crypto.randomUUID()) // HUB-23: unique token ID for revocation
     .setExpirationTime("30d")
     .sign(signingKey);
+}
+
+// HUB-23: Revoke a token by its jti — stores in Redis with auto-expiry
+export async function revokeToken(jti: string, expiresAt: Date): Promise<void> {
+  const redis = getRedis();
+  const ttlSecs = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
+  await redis.setex(`jwt:revoked:${jti}`, ttlSecs, "1");
 }
 
 export async function verifyToken(token: string): Promise<jose.JWTPayload> {
@@ -85,6 +95,16 @@ export async function verifyToken(token: string): Promise<jose.JWTPayload> {
     issuer: config.HUB_URL,
     audience: "kronus-mesh",
   });
+
+  // HUB-23: Check revocation blocklist
+  const jti = payload.jti;
+  if (jti) {
+    const redis = getRedis();
+    const revoked = await redis.get(`jwt:revoked:${jti}`);
+    if (revoked) {
+      throw new Error("Token has been revoked");
+    }
+  }
 
   return payload;
 }

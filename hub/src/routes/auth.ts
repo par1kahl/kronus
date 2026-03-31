@@ -7,6 +7,7 @@ import {
   signAccessToken,
   signRefreshToken,
   verifyToken,
+  revokeToken,
 } from "../auth/jwt.js";
 import {
   BadRequestError,
@@ -294,9 +295,17 @@ authRoutes.post("/refresh", async (c) => {
     scopes: ["read"],
   });
 
+  // HUB-04: Issue new refresh token + revoke old one
+  const new_refresh_token = await signRefreshToken(user.id);
+
+  // Revoke old refresh token if it has a jti
+  if (payload.jti && payload.exp) {
+    await revokeToken(payload.jti, new Date(payload.exp * 1000));
+  }
+
   logger.info("auth:token_refresh", { user_id: userId });
 
-  return c.json({ access_token }, 200);
+  return c.json({ access_token, refresh_token: new_refresh_token }, 200);
 });
 
 export { authRoutes };

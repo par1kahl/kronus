@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripe, isStripeConfigured } from "./stripe.js";
 import { getConfig } from "../lib/config.js";
 import { createLogger } from "../lib/logger.js";
+import { getRedis } from "../lib/redis.js";
 import { db } from "../db/index.js";
 import { subscriptions, users } from "../db/schema.js";
 import { eq } from "drizzle-orm";
@@ -53,7 +54,15 @@ webhookRoutes.post("/webhooks", async (c) => {
     return c.json({ error: "Invalid signature" }, 400);
   }
 
-  // Dispatch — only log event type, never the full payload
+  // HUB-67: Idempotency check — skip already-processed events
+  const redis = getRedis();
+  const eventKey = `stripe:webhook:${event.id}`;
+  const alreadySeen = await redis.get(eventKey);
+  if (alreadySeen) {
+    logger.info("Webhook already processed", { eventId: event.id });
+    return c.json({ received: true }, 200);
+  }
+
   logger.info("Webhook received", { type: event.type, id: event.id });
 
   switch (event.type) {
@@ -76,6 +85,9 @@ webhookRoutes.post("/webhooks", async (c) => {
     default:
       logger.debug("Unhandled webhook event type", { type: event.type });
   }
+
+  // HUB-67: Mark event as processed (48h TTL covers Stripe's retry window)
+  await redis.setex(eventKey, 172_800, "1");
 
   return c.json({ received: true }, 200);
 });
