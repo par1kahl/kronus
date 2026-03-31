@@ -6,6 +6,7 @@ import { instances, users } from "../db/schema.js";
 import { signAccessToken } from "../auth/jwt.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
 import { BadRequestError, NotFoundError } from "../lib/errors.js";
+import { getRedis } from "../lib/redis.js";
 
 const MAX_INSTANCES: Record<string, number> = { free: 1, pro: 5, enterprise: 50 };
 
@@ -251,6 +252,37 @@ instanceRoutes.delete("/:id", async (c) => {
   }
 
   return new Response(null, { status: 204 });
+});
+
+// ---------------------------------------------------------------------------
+// POST /instances/relay-ticket — HUB-22: Issue one-time relay connection ticket
+// ---------------------------------------------------------------------------
+
+instanceRoutes.post("/relay-ticket", async (c) => {
+  const jwtUser = c.get("user") as JWTPayload;
+  const userId = jwtUser.sub;
+  const instanceId = jwtUser["instance_id"] as string | undefined;
+
+  if (!userId) throw new BadRequestError("Token missing sub claim");
+  if (!instanceId) throw new BadRequestError("Token must include instance_id");
+
+  const plan = typeof jwtUser["plan"] === "string" ? jwtUser["plan"] : "free";
+
+  // Generate one-time ticket
+  const ticketId = crypto.randomUUID();
+  const ticketData = JSON.stringify({
+    sub: userId,
+    instance_id: instanceId,
+    plan,
+    capabilities: jwtUser["capabilities"] ?? ["apps:install"],
+    app_access: jwtUser["app_access"] ?? [],
+    scopes: jwtUser["scopes"] ?? ["read"],
+  });
+
+  const redis = getRedis();
+  await redis.setex(`relay:ticket:${ticketId}`, 300, ticketData); // 5 min TTL
+
+  return c.json({ ticket_id: ticketId, expires_in: 300 }, 201);
 });
 
 export { instanceRoutes };

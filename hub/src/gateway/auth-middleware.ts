@@ -90,6 +90,47 @@ export function isPrivateOrLocalUrl(urlString: string): boolean {
   return false;
 }
 
+// HUB-39/58: Async DNS resolution check — resolves hostname and validates resolved IPs
+export async function isPrivateAfterDnsResolve(urlString: string): Promise<boolean> {
+  // First run the string-level check
+  if (isPrivateOrLocalUrl(urlString)) return true;
+
+  try {
+    const parsed = new URL(urlString);
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+
+    // If it's already an IP (not a hostname), string check was sufficient
+    if (/^[\d.]+$/.test(host) || host.includes(":")) return false;
+
+    // Resolve DNS to get actual IPs
+    const { resolve } = await import("dns/promises");
+    const addresses = await resolve(host);
+
+    for (const addr of addresses) {
+      if (PRIVATE_IP_RE.test(addr)) return true;
+      if (addr === "127.0.0.1" || addr === "0.0.0.0") return true;
+    }
+
+    // Also check IPv6 records
+    try {
+      const { resolve6 } = await import("dns/promises");
+      const v6Addresses = await resolve6(host);
+      for (const addr of v6Addresses) {
+        if (addr === "::1") return true;
+        if (/^fc[0-9a-f]{2}:/i.test(addr)) return true;
+        if (/^fe[89ab][0-9a-f]:/i.test(addr)) return true;
+      }
+    } catch {
+      // No AAAA records — that's fine
+    }
+
+    return false;
+  } catch {
+    // DNS resolution failed — treat as unsafe
+    return true;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Redis-cached app lookup
 // ---------------------------------------------------------------------------

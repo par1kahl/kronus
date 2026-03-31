@@ -4,7 +4,7 @@ import type { JWTPayload } from "jose";
 import { db } from "../db/index.js";
 import { apps, app_versions, usage_events, payouts } from "../db/schema.js";
 import { requireAuth, type AuthVariables } from "../middleware/auth.js";
-import { isPrivateOrLocalUrl } from "../gateway/auth-middleware.js";
+import { isPrivateOrLocalUrl, isPrivateAfterDnsResolve } from "../gateway/auth-middleware.js";
 import {
   AppError,
   BadRequestError,
@@ -315,10 +315,10 @@ developerRoutes.post("/apps", async (c) => {
 
   const slug = manifest.name; // already validated as slug format
 
-  // SSRF check for developer_mcp
+  // SSRF check for developer_mcp (HUB-39/58: async DNS resolution at submission time)
   if (manifest.type === "developer_mcp") {
     const mcpUrl = manifest["mcp_url"] as string;
-    if (isPrivateOrLocalUrl(mcpUrl)) {
+    if (await isPrivateAfterDnsResolve(mcpUrl)) {
       throw new BadRequestError(
         "mcp_url must not resolve to a private or local network address"
       );
@@ -438,7 +438,7 @@ developerRoutes.put("/apps/:id", async (c) => {
       throw new BadRequestError("icon_url must use HTTPS");
     }
     // HUB-64: SSRF check on icon_url
-    if (isPrivateOrLocalUrl(icon_url)) {
+    if (await isPrivateAfterDnsResolve(icon_url)) {
       throw new BadRequestError("icon_url must not point to a private or local address");
     }
     updateValues.icon_url = icon_url;
@@ -547,7 +547,7 @@ developerRoutes.post("/apps/:id/versions", async (c) => {
       }
 
       // SSRF check
-      if (isPrivateOrLocalUrl(candidate)) {
+      if (await isPrivateAfterDnsResolve(candidate)) {
         throw new BadRequestError(
           "developer_mcp_url must not resolve to a private or local network address"
         );
