@@ -54,6 +54,20 @@ function parseTags(raw) {
   catch { return []; }
 }
 
+function showEmptyState(message) {
+  const svg = d3.select('#graph');
+  svg.selectAll('*').remove();
+  const width = svg.node().clientWidth || window.innerWidth;
+  const height = svg.node().clientHeight || window.innerHeight - 80;
+  svg.append('text')
+    .attr('x', width / 2)
+    .attr('y', height / 2)
+    .attr('text-anchor', 'middle')
+    .attr('fill', 'rgba(255,255,255,0.25)')
+    .attr('font-size', '14px')
+    .text(message);
+}
+
 // ─── Graph render ─────────────────────────────────────────────────────────────
 
 function renderGraph(nodes, edges) {
@@ -408,11 +422,16 @@ function setupFilters() {
         const connectedIds = new Set();
         allEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
         const orphans = allNodes.filter(n => !connectedIds.has(n.id));
+        if (orphans.length === 0) { showEmptyState('No orphan notes'); return; }
         renderGraph(orphans, []);
         return;
       }
 
       const filtered = allNodes.filter(n => n.para_type === type);
+      if (filtered.length === 0) {
+        showEmptyState(`No ${type} notes yet`);
+        return;
+      }
       const filteredIds = new Set(filtered.map(n => n.id));
       const filteredEdges = allEdges.filter(
         e => filteredIds.has(e.source_id) && filteredIds.has(e.target_id)
