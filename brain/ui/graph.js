@@ -218,7 +218,34 @@ function renderGraph(nodes, edges) {
   // Click on background deselects
   svg.on('click', () => closeDetail());
 
+  // ── Zoom-to-fit helper ───────────────────────────────────────────────────
+  function zoomToFit(animate) {
+    if (nodes.length === 0) return;
+    const pad = 60;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      if (n.x < minX) minX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y > maxY) maxY = n.y;
+    }
+    const bw = (maxX - minX) || 100;
+    const bh = (maxY - minY) || 100;
+    const scale = Math.min(width / (bw + pad * 2), height / (bh + pad * 2), 1.5);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const tx = width / 2 - cx * scale;
+    const ty = height / 2 - cy * scale;
+    const transform = d3.zoomIdentity.translate(tx, ty).scale(scale);
+    if (animate) {
+      svg.transition().duration(400).call(zoom.transform, transform);
+    } else {
+      svg.call(zoom.transform, transform);
+    }
+  }
+
   // ── Tick ─────────────────────────────────────────────────────────────────
+  let tickCount = 0;
   simulation.on('tick', () => {
     link
       .attr('x1', d => d.source.x)
@@ -227,30 +254,15 @@ function renderGraph(nodes, edges) {
       .attr('y2', d => d.target.y);
 
     node.attr('transform', d => `translate(${d.x ?? 0},${d.y ?? 0})`);
+
+    // Fit to view early (no animation) so user never sees zoomed-in state
+    tickCount++;
+    if (tickCount === 1) zoomToFit(false);
   });
 
-  // After simulation stabilizes: zoom to fit all nodes + handle deep-links
+  // Final fit after stabilization (smooth)
   simulation.on('end', () => {
-    // Zoom to fit all nodes with padding
-    if (nodes.length > 0) {
-      const pad = 40;
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const n of nodes) {
-        if (n.x < minX) minX = n.x;
-        if (n.y < minY) minY = n.y;
-        if (n.x > maxX) maxX = n.x;
-        if (n.y > maxY) maxY = n.y;
-      }
-      const bw = maxX - minX + pad * 2;
-      const bh = maxY - minY + pad * 2;
-      const scale = Math.min(width / bw, height / bh, 2); // cap at 2x
-      const tx = width / 2 - (minX + maxX) / 2 * scale;
-      const ty = height / 2 - (minY + maxY) / 2 * scale;
-      svg.transition().duration(500).call(
-        zoom.transform,
-        d3.zoomIdentity.translate(tx, ty).scale(scale)
-      );
-    }
+    zoomToFit(true);
 
     if (pendingSelectNode) {
       selectNode(pendingSelectNode);
