@@ -1,68 +1,52 @@
-# TODO: Interview & Onboarding Overhaul for v5.5
+# v5.5 Onboarding Overhaul — Status
 
-## Context
-With v5.5 cross-project knowledge, multi-root brain, and the full v5.3 platform + v5.4 knowledge graph, the new user setup interview needs a complete overhaul to reflect current features, branding, and user types.
+## Completed
 
-## Key Changes Needed
+### Phase 1: Positioning & Branding
+- [x] README rewritten — "Your AI that builds, remembers, and works across everything"
+- [x] install.sh — non-technical welcome text and labels
+- [x] Telegram /help — plain English with tips
+- [x] Daemon version strings — v5.5, no "Control Plane"
+- [x] Phavella references removed (verified clean)
 
-### 1. Brain Setup (NEW for v5.5)
-- Ask if user wants personal brain (`~/second-brain/`) — create directory if yes
-- Ask if user wants project memory indexing (`~/.claude/projects/`) — auto-detected
-- Configure `BRAIN_ROOTS` env var if custom paths
-- Explain the two-brain concept: personal notes vs Claude session memories
-- Show brain health after first scan
+### Phase 2: Interview & Setup Rewrite
+- [x] 5-question conversational interview in install.sh
+- [x] 8 profession templates (developer, researcher, lawyer, consultant, business, writer, student, default)
+- [x] Profession-specific folder structures and starter notes with wikilinks
+- [x] Conditional Telegram setup (only if user wants phone access)
+- [x] First-run brain scan with plain language output
+- [x] BRAIN_ROOTS auto-configured in ~/.kronus/.env
+- [x] Personalized AI profile based on profession
 
-### 2. User Type Detection (UPDATE)
-- Solo developer → personal brain + project memories
-- Team/agency → personal brain + project memories + hub connection
-- Enterprise → all above + custom roots + compliance settings
-- Student/learner → simplified setup, personal brain only
+### Phase 3: Brain Setup for Non-Technical Users
+- [x] Profession folders mapped to PARA types (Cases→project, Papers→resource, etc.)
+- [x] 13 MCP tool descriptions rewritten in plain English
+- [x] Graph UI labels: "Active Work" / "Topics" / "Reference" / "My Notes" / "AI Memories"
+- [x] Detail panel: "Category" not "Type", "Location" not "Path"
 
-### 3. Feature Discovery Flow (UPDATE)
-- v5.3: Hub, Connect, marketplace, relay — ask if self-hosted or cloud
-- v5.4: Knowledge graph, brain-mcp — auto-enable, show graph preview
-- v5.5: Cross-project search, source filters — explain personal vs project
-- Telegram daemon — optional, ask if user wants mobile control plane
-- MCP servers — which external tools to connect (GitHub, Slack, Linear, etc.)
+### Phase 4: Telegram Welcome Flow
+- [x] /start command — personalized welcome with profession-agnostic suggestions
+- [x] /brain command — quick access to knowledge graph
+- [x] my_chat_member handler — welcome when bot joins a group
+- [x] /menu updated with non-technical labels
+- [x] /setup pinned intro rewritten
 
-### 4. Branding Updates (UPDATE)
-- Remove any remaining Phavella references
-- Kronus branding throughout: kronus.tech domain
-- Dashboard at :8420, Brain at :4242
-- Update welcome messages, ASCII art, help text
+### Phase 5: Dashboard First-Run Experience
+- [x] Brain page empty state — 3-step getting started guide
+- [x] Non-technical labels: "Your Notes" / "AI Memories" / "Unconnected"
+- [x] Overview page: "Active" / "Conversations" / "AI Usage" / "Messages"
+- [x] "App Marketplace" not "Hub Server"
 
-### 5. Interview Questions to Add/Update
-- "Do you take notes? Where?" → configure brain root
-- "Do you use Claude Code across multiple projects?" → enable project memory indexing
-- "Do you want your AI to remember context across projects?" → explain cross-project knowledge
-- "Solo or team?" → hub setup path
-- "Which tools do you use daily?" → MCP server selection
+### Phase 6: Config Modernization
+- [x] .env.example — KRONUS_PROFESSION, BRAIN_ROOTS, BRAIN_DB, BRAIN_UI_PORT
+- [x] docker-compose.yml — knowledge graph port, brain volumes, plain comments
+- [x] kronus-init.sh — friendlier language and descriptions
 
-### 6. Setup Script Changes (`scripts/`)
-- `kronus-init.sh` → add brain root setup, BRAIN_ROOTS config
-- `setup.sh` or first-run wizard → brain scan + health check
-- Docker Compose → volume mounts for brain roots
-- `.env.example` → add BRAIN_ROOTS, BRAIN_DB, BRAIN_UI_PORT
+### Phase 7: Documentation Overhaul
+- [x] SETUP.md rewritten — simple quickstart + advanced sections
+- [x] Profession guides: researcher, lawyer, consultant, writer, student
 
-### 7. Dashboard First-Run Experience
-- Brain page: show "Getting Started" if 0 notes indexed
-- Suggest creating first note via `brain_create`
-- Show project memory count even if personal brain is empty
-- Link to documentation
-
-### 8. Files to Update
-- `scripts/kronus-init.sh` — brain root setup
-- `templates/` — onboarding templates if they exist
-- `global/` — global install scripts
-- `daemon/src/` — welcome message in Telegram
-- `README.md` — updated quickstart with brain setup
-- `.claude/settings.json` — brain-mcp server config
-- `docker-compose.yml` — brain volume mounts
-- `config/.env.example` — new env vars
-
-## Testing Strategy
-- **kronus-par1k**: Test on existing setup (has 8 personal notes + 90 project memories)
-- **kronus**: Test with fresh user onboarding (clean install, no existing data)
-
-## Priority
-HIGH — this blocks the public beta release. New users need a smooth first-run experience that showcases the knowledge graph and cross-project features.
+### Phase 8: Validation
+- [ ] Existing user test (kronus-par1k) — re-run on Parik's setup
+- [ ] New user test (kronus) — clean install as lawyer, researcher, student
+- [ ] Language audit — every user-facing string checked
