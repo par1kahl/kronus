@@ -40,4 +40,4 @@ During setup, Kronus created these folders for you:
 
 ## Privacy Note
 
-Kronus runs entirely on your machine. Client data is never sent to third-party servers beyond the AI API call itself. No data is stored externally.
+Kronus runs entirely on your machine. Client data is never sent to third-party servers beyond the AI processing itself. No data is stored externally.
