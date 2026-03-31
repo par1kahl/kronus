@@ -255,3 +255,8 @@ aside.hidden { display: none; }
   stroke-opacity: 1;
   stroke-dasharray: none;
 }
+
+/* Node glow effect for connected nodes */
+.node circle.connected {
+  filter: drop-shadow(0 0 4px currentColor);
+}

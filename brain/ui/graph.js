@@ -89,16 +89,23 @@ function renderGraph(nodes, edges) {
   }
 
   // ── Force simulation ──────────────────────────────────────────────────────
+  // Group nodes by PARA type for clustering when few/no links exist
+  const paraGroups = {};
+  const paraTypes = ['project', 'area', 'resource', 'archive', 'inbox'];
+  paraTypes.forEach((t, i) => { paraGroups[t] = { x: width * 0.3 + (i % 3) * width * 0.2, y: height * 0.35 + Math.floor(i / 3) * height * 0.3 }; });
+
   simulation = d3.forceSimulation(nodes)
     .force('link',
       d3.forceLink(links)
         .id(d => d.id)
-        .distance(d => d.type === 'tag_co' ? 120 : 80)
-        .strength(d => d.type === 'tag_co' ? 0.3 : 0.7)
+        .distance(d => d.type === 'tag_co' ? 100 : 60)
+        .strength(d => d.type === 'tag_co' ? 0.4 : 0.8)
     )
-    .force('charge', d3.forceManyBody().strength(-250))
-    .force('center', d3.forceCenter(width / 2, height / 2))
-    .force('collision', d3.forceCollide().radius(d => nodeRadius(d, degree) + 6));
+    .force('charge', d3.forceManyBody().strength(links.length > 0 ? -180 : -80))
+    .force('center', d3.forceCenter(width / 2, height / 2).strength(0.15))
+    .force('x', d3.forceX(d => (paraGroups[d.para_type] || paraGroups.inbox).x).strength(links.length > 0 ? 0.03 : 0.12))
+    .force('y', d3.forceY(d => (paraGroups[d.para_type] || paraGroups.inbox).y).strength(links.length > 0 ? 0.03 : 0.12))
+    .force('collision', d3.forceCollide().radius(d => nodeRadius(d, degree) + 8));
 
   // ── Links ─────────────────────────────────────────────────────────────────
   const link = g.append('g').attr('class', 'links')
@@ -129,10 +136,10 @@ function renderGraph(nodes, edges) {
   node.append('circle')
     .attr('r',              d => nodeRadius(d, degree))
     .attr('fill',           d => COLORS[d.para_type] || COLORS.inbox)
-    .attr('opacity',        d => nodeOpacity(d))
-    .attr('stroke',         d => connectedIds.has(d.id) ? lighten(COLORS[d.para_type] || COLORS.inbox) : '#ef4444')
-    .attr('stroke-width',   2)
-    .attr('stroke-dasharray', d => connectedIds.has(d.id) ? null : '4 2');
+    .attr('fill-opacity',   d => nodeOpacity(d))
+    .attr('stroke',         d => COLORS[d.para_type] || COLORS.inbox)
+    .attr('stroke-opacity',  0.3)
+    .attr('stroke-width',   d => connectedIds.has(d.id) ? 3 : 1);
 
   node.append('text')
     .text(d => d.title.length > 22 ? d.title.slice(0, 20) + '…' : d.title)
@@ -173,7 +180,7 @@ function renderGraph(nodes, edges) {
 
 function nodeRadius(d, degree) {
   const deg = degree ? (degree.get(d.id) || 0) : 0;
-  return Math.max(5, Math.min(22, 5 + deg * 2));
+  return Math.max(12, Math.min(28, 12 + deg * 3));
 }
 
 function nodeOpacity(d) {
