@@ -42,6 +42,11 @@ export class TelegramRouter {
     this.setupHandlers()
   }
 
+  /** Expose session manager for API server */
+  getSessionManager(): SessionManager {
+    return this.sessionManager
+  }
+
   /** Set up grammy message handlers */
   private setupHandlers(): void {
     // Handle callback queries (inline button presses)
