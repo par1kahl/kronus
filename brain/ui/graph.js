@@ -98,14 +98,19 @@ function renderGraph(nodes, edges) {
     .force('link',
       d3.forceLink(links)
         .id(d => d.id)
-        .distance(d => d.type === 'tag_co' ? 100 : 60)
-        .strength(d => d.type === 'tag_co' ? 0.4 : 0.8)
+        .distance(d => d.type === 'tag_co' ? 80 : 45)
+        .strength(d => d.type === 'tag_co' ? 0.5 : 0.9)
     )
     .force('charge', d3.forceManyBody().strength(links.length > 0 ? -180 : -80))
     .force('center', d3.forceCenter(width / 2, height / 2).strength(0.15))
     .force('x', d3.forceX(d => (paraGroups[d.para_type] || paraGroups.inbox).x).strength(links.length > 0 ? 0.03 : 0.12))
     .force('y', d3.forceY(d => (paraGroups[d.para_type] || paraGroups.inbox).y).strength(links.length > 0 ? 0.03 : 0.12))
-    .force('collision', d3.forceCollide().radius(d => nodeRadius(d, degree) + 8));
+    .force('collision', d3.forceCollide().radius(d => {
+      // Collision includes text width to prevent label overlap
+      const r = nodeRadius(d, degree);
+      const textLen = Math.min(d.title.length, 20) * 4.5;
+      return r + textLen + 6;
+    }).strength(0.8));
 
   // ── Links ─────────────────────────────────────────────────────────────────
   const link = g.append('g').attr('class', 'links')
@@ -142,16 +147,23 @@ function renderGraph(nodes, edges) {
     .attr('stroke-width',   d => connectedIds.has(d.id) ? 3 : 1);
 
   node.append('text')
-    .text(d => d.title.length > 22 ? d.title.slice(0, 20) + '…' : d.title)
-    .attr('dx', d => nodeRadius(d, degree) + 4)
-    .attr('dy', 2);
+    .text(d => {
+      const maxLen = nodes.length > 30 ? 16 : nodes.length > 15 ? 20 : 28;
+      return d.title.length > maxLen ? d.title.slice(0, maxLen - 2) + '…' : d.title;
+    })
+    .attr('dx', d => nodeRadius(d, degree) + 3)
+    .attr('dy', 1)
+    .style('font-size', d => {
+      const deg = degree.get(d.id) || 0;
+      return deg > 3 ? '10px' : deg > 0 ? '9px' : '8px';
+    });
 
   // PARA type label below title
   node.append('text')
     .attr('class', 'para-label')
     .text(d => d.para_type.toUpperCase())
-    .attr('dx', d => nodeRadius(d, degree) + 4)
-    .attr('dy', 12);
+    .attr('dx', d => nodeRadius(d, degree) + 3)
+    .attr('dy', 11);
 
   // ── Events ────────────────────────────────────────────────────────────────
   node
@@ -180,7 +192,7 @@ function renderGraph(nodes, edges) {
 
 function nodeRadius(d, degree) {
   const deg = degree ? (degree.get(d.id) || 0) : 0;
-  return Math.max(12, Math.min(28, 12 + deg * 3));
+  return Math.max(5, Math.min(14, 5 + deg * 1.5));
 }
 
 function nodeOpacity(d) {
