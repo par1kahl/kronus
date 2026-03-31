@@ -96,7 +96,7 @@ Knowledge Graph: `http://localhost:4242`
 ## Managing Kronus
 
 ```bash
-# Start/stop the phone connection
+# Start/stop phone access (Telegram)
 ~/.claude/daemon/scripts/kronus-daemon.sh start
 ~/.claude/daemon/scripts/kronus-daemon.sh stop
 ~/.claude/daemon/scripts/kronus-daemon.sh status
