@@ -33,7 +33,7 @@ import { brainSuggest, type SuggestParams } from "./tools/suggest.js";
 
 const config = loadConfig();
 const db = getDb();
-const indexer = new Indexer(db, config.brainRoot);
+const indexer = new Indexer(db, config.brainRoots);
 
 // Initial scan — log to stderr so it doesn't pollute MCP JSON-RPC on stdout
 const scanResult = indexer.initialScan();
@@ -43,8 +43,7 @@ console.error(
 
 // Start file watcher for incremental updates
 const watcher = new BrainWatcher();
-watcher.start(config.brainRoot, indexer);
-console.error(`[brain] Watching ${config.brainRoot}`);
+watcher.start(config.brainRoots, indexer);
 
 // ─── MCP Server ───────────────────────────────────────────────────────────────
 
@@ -81,6 +80,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
               status: {
                 type: "string",
                 description: "Filter by status (active, done, someday, etc.)",
+              },
+              source: {
+                type: "string",
+                enum: ["personal", "project"],
+                description: "Filter by source: 'personal' (second brain) or 'project' (Claude project memories)",
               },
             },
           },
@@ -144,7 +148,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: "brain_recent",
-      description: "List recently modified notes, with optional days/type filters.",
+      description: "List recently modified notes, with optional days/type/source filters.",
       inputSchema: {
         type: "object",
         properties: {
@@ -156,6 +160,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             type: "string",
             enum: ["project", "area", "resource", "archive", "inbox"],
             description: "Filter by PARA type",
+          },
+          source: {
+            type: "string",
+            enum: ["personal", "project"],
+            description: "Filter by source: 'personal' or 'project'",
           },
           limit: { type: "number", description: "Max results (default 20, max 100)" },
         },
@@ -230,6 +239,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             type: "string",
             enum: ["project", "area", "resource", "archive", "inbox"],
             description: "Filter orphans by PARA type",
+          },
+          source: {
+            type: "string",
+            enum: ["personal", "project"],
+            description: "Filter by source: 'personal' or 'project'",
           },
           limit: { type: "number", description: "Max results (default 50, max 200)" },
         },
@@ -434,7 +448,7 @@ const uiServer = Bun.serve({
     if (url.pathname === "/api/graph") {
       const nodes = db
         .query(
-          "SELECT id, path, title, para_type, tags, word_count, modified_at, status FROM nodes"
+          "SELECT id, path, title, para_type, tags, word_count, modified_at, status, source_root FROM nodes"
         )
         .all();
       const edges = db
@@ -506,15 +520,23 @@ const uiServer = Bun.serve({
           { status: 400, headers: corsHeaders }
         );
       }
-      // BRAIN-002: Path traversal guard with trailing slash to prevent prefix collision
-      const root = resolve(config.brainRoot);
-      const abs = resolve(root, path);
-      if (!abs.startsWith(root + "/")) {
+      // BRAIN-010: Validate path against ALL configured roots (not just personal)
+      let validRoot: string | null = null;
+      for (const root of config.brainRoots) {
+        const resolvedRoot = resolve(root.path);
+        const abs = resolve(resolvedRoot, path);
+        if (abs.startsWith(resolvedRoot + "/")) {
+          validRoot = resolvedRoot;
+          break;
+        }
+      }
+      if (!validRoot) {
         return Response.json(
           { error: "invalid path" },
           { status: 400, headers: corsHeaders }
         );
       }
+      const abs = resolve(validRoot, path);
       Bun.spawn(["open", abs]);
       return Response.json({ opened: path }, { headers: corsHeaders });
     }

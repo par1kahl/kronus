@@ -127,11 +127,11 @@ describe("schema — tables exist after migrations", () => {
 // ─────────────────────────────────────────────────────────────
 
 describe("schema — nodes table columns", () => {
-  test("nodes table has exactly 16 columns", () => {
+  test("nodes table has exactly 17 columns", () => {
     const rows = db
       .query<PragmaTableInfoRow, []>("PRAGMA table_info(nodes)")
       .all();
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(17);
   });
 
   const expectedColumns = [
@@ -151,6 +151,7 @@ describe("schema — nodes table columns", () => {
     "created_at",
     "modified_at",
     "indexed_at",
+    "source_root",
   ];
 
   for (const col of expectedColumns) {
@@ -194,14 +195,14 @@ describe("schema — edges table columns", () => {
 // ─────────────────────────────────────────────────────────────
 
 describe("schema — metadata seeds", () => {
-  test("schema_version is '1' after initial migration", () => {
+  test("schema_version is '2' after all migrations", () => {
     const row = db
       .query<MetadataRow, [string]>(
         "SELECT value FROM metadata WHERE key = ?"
       )
       .get("schema_version");
     expect(row).not.toBeNull();
-    expect(row?.value).toBe("1");
+    expect(row?.value).toBe("2");
   });
 
   test("last_full_scan seed row exists", () => {
@@ -328,7 +329,7 @@ describe("runMigrations — idempotency", () => {
     }).not.toThrow();
   });
 
-  test("schema_version is still '1' after second runMigrations call", () => {
+  test("schema_version is still '2' after second runMigrations call", () => {
     runMigrations(idempotentDb);
     runMigrations(idempotentDb);
 
@@ -337,17 +338,17 @@ describe("runMigrations — idempotency", () => {
         "SELECT value FROM metadata WHERE key = ?"
       )
       .get("schema_version");
-    expect(row?.value).toBe("1");
+    expect(row?.value).toBe("2");
   });
 
-  test("nodes table column count is still 16 after second run", () => {
+  test("nodes table column count is still 17 after second run", () => {
     runMigrations(idempotentDb);
     runMigrations(idempotentDb);
 
     const rows = idempotentDb
       .query<PragmaTableInfoRow, []>("PRAGMA table_info(nodes)")
       .all();
-    expect(rows.length).toBe(16);
+    expect(rows.length).toBe(17);
   });
 
   test("total_nodes seed value is not duplicated after second run", () => {

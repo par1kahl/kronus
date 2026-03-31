@@ -24,9 +24,9 @@ export function brainUpdate(
   params: UpdateParams,
   brainRoot: string
 ): UpdateResponse {
-  // Path traversal protection
+  // BRAIN-017: Path traversal protection with trailing slash
   const absPath = resolve(brainRoot, params.path);
-  if (!absPath.startsWith(resolve(brainRoot))) {
+  if (!absPath.startsWith(resolve(brainRoot) + "/")) {
     throw new Error(`Path traversal detected: ${params.path}`);
   }
 
@@ -65,7 +65,7 @@ export function brainUpdate(
     if (params.tags.length > 0) {
       fmLines.push("tags:");
       for (const tag of params.tags) {
-        fmLines.push(`  - ${tag}`);
+        fmLines.push(`  - ${yamlEscape(tag)}`);
       }
     }
   }

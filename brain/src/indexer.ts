@@ -1,10 +1,11 @@
 // brain-mcp Phase 1 — Indexer core
 
 import { type Database } from "bun:sqlite";
-import { readFileSync, statSync, existsSync } from "fs";
-import { relative, basename, extname } from "path";
+import { readFileSync, statSync, existsSync, readdirSync, lstatSync } from "fs";
+import { relative, basename, extname, join, resolve } from "path";
 import { createHash } from "crypto";
 import { parseNote } from "./parser.js";
+import type { BrainRoot } from "./config.js";
 
 interface NodeRow {
   id: number;
@@ -30,16 +31,30 @@ export interface ScanResult {
 }
 
 export class Indexer {
-  constructor(
-    private readonly db: Database,
-    private readonly brainRoot: string
-  ) {}
+  private readonly db: Database;
+  private readonly brainRoots: BrainRoot[];
+  // Backward compat: first root path
+  private readonly brainRoot: string;
+
+  constructor(db: Database, roots: BrainRoot[] | string) {
+    this.db = db;
+    if (typeof roots === "string") {
+      this.brainRoots = [{ path: roots, label: "personal" }];
+      this.brainRoot = roots;
+    } else {
+      this.brainRoots = roots;
+      this.brainRoot = roots[0]?.path ?? "";
+    }
+  }
 
   // Index a single file — returns true if the file was changed/new, false if skipped
-  indexFile(absPath: string): boolean {
+  indexFile(absPath: string, sourceRoot?: string, sourceLabel?: string): boolean {
+    // Determine which root this file belongs to
+    const root = sourceRoot ?? this.findRootForPath(absPath);
+    const label = sourceLabel ?? this.findLabelForPath(absPath);
     const raw = readFileSync(absPath, "utf-8");
     const hash = createHash("md5").update(raw).digest("hex");
-    const relPath = relative(this.brainRoot, absPath);
+    const relPath = relative(root, absPath);
 
     // Hash check — skip if unchanged
     const existing = this.db
@@ -50,20 +65,20 @@ export class Indexer {
 
     const stat = statSync(absPath);
     const parsed = parseNote(raw, basename(absPath, extname(absPath)));
-    const paraType = this.inferParaType(relPath);
+    const paraType = this.inferParaType(relPath, label, parsed.frontmatter);
 
-    // Upsert node
+    // Upsert node (with source_root for v5.5 multi-root)
     this.db
       .query<void, [
         string, string, string, string, string, string | null,
-        string, string, string, number, string, string, string
+        string, string, string, number, string, string, string, string
       ]>(`
         INSERT INTO nodes (
           path, title, para_type, tags, aliases, status,
           frontmatter, content, content_hash, word_count,
-          heading_tree, created_at, modified_at
+          heading_tree, created_at, modified_at, source_root
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(path) DO UPDATE SET
           title        = excluded.title,
           para_type    = excluded.para_type,
@@ -76,6 +91,7 @@ export class Indexer {
           word_count   = excluded.word_count,
           heading_tree = excluded.heading_tree,
           modified_at  = excluded.modified_at,
+          source_root  = excluded.source_root,
           indexed_at   = strftime('%Y-%m-%dT%H:%M:%SZ','now')
       `)
       .run(
@@ -90,10 +106,13 @@ export class Indexer {
         hash,
         parsed.word_count,
         JSON.stringify(parsed.headings),
-        parsed.created_at ?? stat.birthtimeMs > 0
-          ? (parsed.created_at ?? new Date(stat.birthtimeMs).toISOString())
-          : new Date().toISOString(),
-        stat.mtime.toISOString()
+        (parsed.created_at != null)
+          ? parsed.created_at
+          : (stat.birthtimeMs > 0
+              ? new Date(stat.birthtimeMs).toISOString()
+              : new Date().toISOString()),
+        stat.mtime.toISOString(),
+        label
       );
 
     // Get node ID after upsert
@@ -161,11 +180,28 @@ export class Indexer {
   }
 
   // Remove a file from the index (CASCADE removes edges + dangling_links)
-  removeFile(absPath: string): void {
-    const relPath = relative(this.brainRoot, absPath);
+  removeFile(absPath: string, sourceRoot?: string): void {
+    const root = sourceRoot ?? this.findRootForPath(absPath);
+    const relPath = relative(root, absPath);
     this.db
       .query<void, [string]>("DELETE FROM nodes WHERE path = ?")
       .run(relPath);
+  }
+
+  // Find which root a path belongs to
+  private findRootForPath(absPath: string): string {
+    for (const r of this.brainRoots) {
+      if (absPath.startsWith(r.path + "/")) return r.path;
+    }
+    return this.brainRoot;
+  }
+
+  // Find the label for a path
+  private findLabelForPath(absPath: string): string {
+    for (const r of this.brainRoots) {
+      if (absPath.startsWith(r.path + "/")) return r.label;
+    }
+    return "personal";
   }
 
   // BRAIN-008: Escape LIKE wildcards to prevent unintended pattern matching
@@ -203,35 +239,81 @@ export class Indexer {
     return byTitle ?? null;
   }
 
-  // Full initial scan: index all .md files, remove stale nodes, update metadata
-  initialScan(): ScanResult {
-    const glob = new Bun.Glob("**/*.md");
-    const files = [
-      ...glob.scanSync({ cwd: this.brainRoot, absolute: true }),
-    ];
+  // Collect files from a project memories root: only walk */memory/*.md
+  private collectProjectMemoryFiles(rootPath: string): string[] {
+    const files: string[] = [];
+    if (!existsSync(rootPath)) return files;
 
+    try {
+      const projectDirs = readdirSync(rootPath, { withFileTypes: true });
+      for (const dir of projectDirs) {
+        if (!dir.isDirectory()) continue;
+        // BRAIN-012: Skip symlinks to prevent reading outside allowed roots
+        const dirPath = join(rootPath, dir.name);
+        try { if (lstatSync(dirPath).isSymbolicLink()) continue; } catch { continue; }
+        const memDir = join(dirPath, "memory");
+        if (!existsSync(memDir)) continue;
+        // Skip symlinked memory dirs too
+        try { if (lstatSync(memDir).isSymbolicLink()) continue; } catch { continue; }
+        try {
+          const memFiles = readdirSync(memDir).filter(f => f.endsWith(".md"));
+          for (const f of memFiles) {
+            const filePath = join(memDir, f);
+            // Skip symlinked files
+            try { if (lstatSync(filePath).isSymbolicLink()) continue; } catch { continue; }
+            files.push(filePath);
+          }
+        } catch { /* skip unreadable memory dirs */ }
+      }
+    } catch { /* skip unreadable root */ }
+
+    return files;
+  }
+
+  // Full initial scan: index all .md files across all roots
+  initialScan(): ScanResult {
     let indexed = 0;
     let skipped = 0;
 
     this.db.run("BEGIN");
 
     try {
-      for (const file of files) {
-        const changed = this.indexFile(file);
-        if (changed) indexed++;
-        else skipped++;
+      // Scan each root
+      for (const root of this.brainRoots) {
+        if (!existsSync(root.path)) continue;
+
+        let files: string[];
+        if (root.label === "project") {
+          // For project memories: only walk */memory/*.md
+          files = this.collectProjectMemoryFiles(root.path);
+        } else {
+          // For personal brain: walk all .md files
+          const glob = new Bun.Glob("**/*.md");
+          files = [...glob.scanSync({ cwd: root.path, absolute: true })];
+        }
+
+        for (const file of files) {
+          const changed = this.indexFile(file, root.path, root.label);
+          if (changed) indexed++;
+          else skipped++;
+        }
       }
 
       // Remove nodes for files that no longer exist on disk
+      interface SourcePathRow { path: string; source_root: string }
       const allNodes = this.db
-        .query<PathRow, []>("SELECT path FROM nodes")
+        .query<SourcePathRow, []>("SELECT path, source_root FROM nodes")
         .all();
 
       let removed = 0;
       for (const node of allNodes) {
-        const absPath = `${this.brainRoot}/${node.path}`;
+        // Find the root this node belongs to — fallback to first root for unknown labels
+        const root = this.brainRoots.find(r => r.label === node.source_root)
+          ?? this.brainRoots[0];
+        if (!root) continue;
+        const absPath = join(root.path, node.path);
         if (!existsSync(absPath)) {
-          this.removeFile(absPath);
+          this.removeFile(absPath, root.path);
           removed++;
         }
       }
@@ -294,12 +376,27 @@ export class Indexer {
     }
   }
 
-  // Infer PARA type from relative path prefix
-  private inferParaType(relPath: string): string {
-    if (relPath.startsWith("Projects/")) return "project";
-    if (relPath.startsWith("Areas/")) return "area";
-    if (relPath.startsWith("Resources/")) return "resource";
-    if (relPath.startsWith("Archive/")) return "archive";
-    return "inbox";
+  // Infer PARA type from path prefix or frontmatter type (for project memories)
+  private inferParaType(relPath: string, sourceLabel: string, frontmatter: Record<string, unknown>): string {
+    // Personal brain: infer from directory structure
+    if (sourceLabel === "personal") {
+      if (relPath.startsWith("Projects/")) return "project";
+      if (relPath.startsWith("Areas/")) return "area";
+      if (relPath.startsWith("Resources/")) return "resource";
+      if (relPath.startsWith("Archive/")) return "archive";
+      return "inbox";
+    }
+
+    // Project memories: map frontmatter type field to PARA
+    const memType = typeof frontmatter["type"] === "string" ? frontmatter["type"] : "";
+    switch (memType) {
+      case "user": return "area";
+      case "feedback": return "resource";
+      case "project": return "project";
+      case "reference": return "resource";
+      case "session": return "project";
+      case "research": return "resource";
+      default: return "project"; // default for project memories
+    }
   }
 }

@@ -25,9 +25,9 @@ export function brainCreate(
   params: CreateParams,
   brainRoot: string
 ): CreateResponse {
-  // Path traversal protection
+  // BRAIN-017: Path traversal protection with trailing slash
   const absPath = resolve(brainRoot, params.path);
-  if (!absPath.startsWith(resolve(brainRoot))) {
+  if (!absPath.startsWith(resolve(brainRoot) + "/")) {
     throw new Error(`Path traversal detected: ${params.path}`);
   }
 

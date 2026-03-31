@@ -36,6 +36,11 @@ interface MetaRow {
   value: string;
 }
 
+interface SourceBreakdownRow {
+  source_root: string;
+  count: number;
+}
+
 export interface MapResponse {
   totals: {
     nodes: number;
@@ -43,6 +48,7 @@ export interface MapResponse {
     orphans: number;
     dangling_links: number;
   };
+  source_breakdown: { source: string; count: number }[];
   para_breakdown: { type: string; count: number }[];
   top_tags: { tag: string; count: number }[];
   top_hubs: { path: string; title: string; degree: number }[];
@@ -69,6 +75,13 @@ export function brainMap(db: Database, _params: MapParams): MapResponse {
           AND id NOT IN (SELECT DISTINCT target_id FROM edges)
       `)
       .get()?.count ?? 0;
+
+  // Source breakdown (personal vs project)
+  const sourceBreakdown = db
+    .query<SourceBreakdownRow, []>(
+      "SELECT source_root, COUNT(*) as count FROM nodes GROUP BY source_root ORDER BY count DESC"
+    )
+    .all();
 
   // PARA breakdown
   const paraBreakdown = db
@@ -148,6 +161,7 @@ export function brainMap(db: Database, _params: MapParams): MapResponse {
       orphans: orphanCount,
       dangling_links: danglingCount,
     },
+    source_breakdown: sourceBreakdown.map((r) => ({ source: r.source_root, count: r.count })),
     para_breakdown: paraBreakdown.map((r) => ({ type: r.para_type, count: r.count })),
     top_tags: topTags,
     top_hubs: topHubs,

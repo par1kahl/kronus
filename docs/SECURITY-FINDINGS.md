@@ -1,8 +1,8 @@
 # Kronus Security Findings Register
 
-**Last updated:** 2026-03-30
-**Total findings:** 80 (HUB-01 to HUB-71 + BRAIN-001 to BRAIN-009)
-**Fixed:** 42 | **Accepted risk:** 6 | **Documented for later:** 32
+**Last updated:** 2026-03-31
+**Total findings:** 88 (HUB-01 to HUB-71 + BRAIN-001 to BRAIN-017)
+**Fixed:** 42 | **Accepted risk:** 6 | **Documented for later:** 40
 
 ---
 
@@ -113,6 +113,23 @@
 
 ---
 
+## Brain-MCP v5.5 Findings (BRAIN-010 to BRAIN-017)
+
+### Requires Fix
+
+| ID | Severity | Issue | Status |
+|----|----------|-------|--------|
+| BRAIN-010 | HIGH | /api/open validates against personal brainRoot only — ignores multi-root config | Open |
+| BRAIN-011 | HIGH | findRootForPath/findLabelForPath use startsWith without trailing slash — prefix collision | Open |
+| BRAIN-012 | MEDIUM | collectProjectMemoryFiles() does not guard against symlinks escaping ~/.claude/projects/ | Open |
+| BRAIN-013 | MEDIUM | source filter not validated at application level — MCP schema enum not enforced by SDK | Open |
+| BRAIN-014 | MEDIUM | /api/graph exposes source_root + project memory paths to UI/browser | Open |
+| BRAIN-015 | MEDIUM | watcher joins root.path + OS filename without resolve() — path escape possible | Open |
+| BRAIN-016 | LOW | No SQLITE_BUSY retry in watcher handleChange — concurrent indexer writes silently dropped | Open |
+| BRAIN-017 | LOW | brain_create and brain_update path guards missing trailing slash (same pattern as BRAIN-011) | Open |
+
+---
+
 ## Audit History
 
 | Date | Scope | Tool | Findings |
@@ -125,5 +142,6 @@
 | 2026-03-29 | Phase 3 developer | security-auditor | 9 (HUB-58 to HUB-66) |
 | 2026-03-29 | Phase 6 billing | security-auditor | 5 (HUB-67 to HUB-71) |
 | 2026-03-30 | Brain-MCP | security-auditor | 9 (BRAIN-001 to BRAIN-009) |
+| 2026-03-31 | Brain-MCP v5.5 (multi-root) | security-auditor | 8 (BRAIN-010 to BRAIN-017) |
 | 2026-03-29 | All phases | dep-check | 4 moderate (esbuild/drizzle-kit dev-only) |
 | 2026-03-29 | All phases | secret-scan | PASS (0 secrets) |

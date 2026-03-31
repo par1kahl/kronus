@@ -13,6 +13,7 @@ mkdirSync(dirname(config.dbPath), { recursive: true });
 const db = new Database(config.dbPath);
 db.run("PRAGMA journal_mode=WAL");
 db.run("PRAGMA foreign_keys=ON");
+db.run("PRAGMA busy_timeout=3000");
 
 // Run pending migrations on startup (idempotent)
 runMigrations(db);

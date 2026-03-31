@@ -7,6 +7,7 @@ export interface SearchFilters {
   para_type?: string;
   tags?: string[];
   status?: string;
+  source?: string;
 }
 
 export interface SearchParams {
@@ -22,6 +23,7 @@ interface SearchRow {
   tags: string;
   word_count: number;
   modified_at: string;
+  source_root: string;
   snippet?: string;
   score?: number;
 }
@@ -33,6 +35,7 @@ export interface SearchResult {
   tags: string[];
   word_count: number;
   modified_at: string;
+  source: string;
   snippet?: string;
   score?: number;
 }
@@ -127,12 +130,18 @@ function applyBoosts(rows: SearchRow[]): SearchRow[] {
 
 // ─── brainSearch ─────────────────────────────────────────────────────────────
 
+const VALID_SOURCES = new Set(["personal", "project"]);
+
 export function brainSearch(db: Database, params: SearchParams): SearchResponse {
   const limit = Math.min(params.limit ?? 10, 50);
+  // BRAIN-013: Validate source filter against allowlist
+  if (params.filters?.source && !VALID_SOURCES.has(params.filters.source)) {
+    return { results: [], total: 0, query: params.query, error: `Invalid source filter: ${params.filters.source}` };
+  }
 
   if (!params.query.trim()) {
     // Empty query = recent notes, with optional filters
-    let sql = "SELECT path, title, para_type, tags, word_count, modified_at FROM nodes";
+    let sql = "SELECT path, title, para_type, tags, word_count, modified_at, source_root FROM nodes";
     const conditions: string[] = [];
     const sqlParams: (string | number)[] = [];
 
@@ -143,6 +152,10 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
     if (params.filters?.status) {
       conditions.push("status = ?");
       sqlParams.push(params.filters.status);
+    }
+    if (params.filters?.source) {
+      conditions.push("source_root = ?");
+      sqlParams.push(params.filters.source);
     }
     if (conditions.length > 0) {
       sql += " WHERE " + conditions.join(" AND ");
@@ -164,6 +177,7 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
     const results = filtered.map((r) => ({
       ...r,
       tags: JSON.parse(r.tags) as string[],
+      source: r.source_root,
     }));
 
     return { results, total: results.length, query: "" };
@@ -177,7 +191,7 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
 
   // FTS5 search with BM25 scoring
   let sql = `
-    SELECT n.path, n.title, n.para_type, n.tags, n.word_count, n.modified_at,
+    SELECT n.path, n.title, n.para_type, n.tags, n.word_count, n.modified_at, n.source_root,
            snippet(nodes_fts, 1, '<b>', '</b>', '...', 20) as snippet,
            bm25(nodes_fts) as score
     FROM nodes_fts
@@ -193,6 +207,10 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
   if (params.filters?.status) {
     sql += " AND n.status = ?";
     sqlParams.push(params.filters.status);
+  }
+  if (params.filters?.source) {
+    sql += " AND n.source_root = ?";
+    sqlParams.push(params.filters.source);
   }
 
   // Fetch more than limit so boosting can re-rank before slicing
@@ -223,6 +241,7 @@ export function brainSearch(db: Database, params: SearchParams): SearchResponse 
   const results = filtered.slice(0, limit).map((r) => ({
     ...r,
     tags: JSON.parse(r.tags) as string[],
+    source: r.source_root,
   }));
 
   return { results, total: results.length, query: params.query };
