@@ -10,6 +10,7 @@
   <header>
     <h1>Kronus Brain</h1>
     <input type="search" id="search" placeholder="Search notes..." />
+    <span id="search-feedback"></span>
     <div id="filters">
       <button class="filter active" data-type="all">All</button>
       <button class="filter" data-type="project" style="--color: #3b82f6">Projects</button>
@@ -27,7 +28,7 @@
   <aside id="detail" class="hidden">
     <div id="detail-header">
       <h2 id="detail-title"></h2>
-      <button id="close-detail">&times;</button>
+      <button id="close-detail"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="2" x2="12" y2="12"/><line x1="12" y1="2" x2="2" y2="12"/></svg></button>
     </div>
     <div id="detail-meta"></div>
     <div id="detail-tags"></div>
