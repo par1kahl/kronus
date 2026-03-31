@@ -41,7 +41,7 @@ async function init() {
 
   document.getElementById('stats').innerHTML =
     `<span class="counts">${total_nodes} notes · ${total_edges} edges · ${orphan_count} orphans</span>` +
-    `<span class="health" title="Add [[wikilinks]] between notes and #tags to increase health. Orphans and missing connections lower the score.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
+    `<span class="health" data-tip="Add [[wikilinks]] between notes and #tags to increase health. Orphans and missing connections lower the score.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
   renderGraph(allNodes, allEdges);
   setupFilters();

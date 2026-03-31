@@ -312,3 +312,29 @@ aside:not(.hidden) {
 /* Ensure graph fills container in iframe embeds */
 html, body { height: 100%; overflow: hidden; }
 main { min-height: 0; }
+
+/* CSS tooltip for health score */
+.health {
+  position: relative;
+  cursor: help;
+}
+.health:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  background: var(--color-app-card);
+  border: 1px solid var(--color-app-border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-app-text-muted);
+  white-space: nowrap;
+  max-width: 320px;
+  white-space: normal;
+  line-height: 1.4;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  z-index: 10;
+}
