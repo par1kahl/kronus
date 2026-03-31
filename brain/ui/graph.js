@@ -544,16 +544,44 @@ new ResizeObserver(() => {
 
 // ─── Deep linking via URL hash ────────────────────────────────────────────────
 
+// ─── Theme ───────────────────────────────────────────────────────────────────
+
+function initTheme() {
+  // Priority: URL param > system preference > default dark
+  const params = new URLSearchParams(window.location.search);
+  const paramTheme = params.get('theme');
+  if (paramTheme === 'light' || paramTheme === 'dark') {
+    document.documentElement.dataset.theme = paramTheme;
+  } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+    document.documentElement.dataset.theme = 'light';
+  }
+  updateThemeIcons();
+}
+
+function toggleTheme() {
+  const current = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = current === 'light' ? 'dark' : 'light';
+  updateThemeIcons();
+}
+
+function updateThemeIcons() {
+  const isLight = document.documentElement.dataset.theme === 'light';
+  document.getElementById('icon-sun').style.display = isLight ? 'none' : 'block';
+  document.getElementById('icon-moon').style.display = isLight ? 'block' : 'none';
+}
+
+document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+
 window.addEventListener('load', async () => {
+  initTheme();
   await init();
 
   const hash = window.location.hash.slice(1);
   if (hash) {
     const path = decodeURIComponent(hash);
     const n = allNodes.find(n => n.path === path);
-    if (n) {
-      // Give the simulation a moment to settle before selecting
-      setTimeout(() => selectNode(n), 600);
-    }
+    if (n) setTimeout(() => selectNode(n), 600);
   }
 });
