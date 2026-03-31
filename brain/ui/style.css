@@ -308,3 +308,7 @@ aside:not(.hidden) {
   align-items: center;
 }
 #theme-toggle:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+/* Ensure graph fills container in iframe embeds */
+html, body { height: 100%; overflow: hidden; }
+main { min-height: 0; }
