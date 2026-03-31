@@ -3,7 +3,7 @@ import { homedir } from "os";
 import { join } from "path";
 
 // Keys managed by loadConfig — saved and restored around each test
-const ENV_KEYS = ["BRAIN_ROOT", "BRAIN_DB", "BRAIN_UI_PORT"] as const;
+const ENV_KEYS = ["BRAIN_ROOTS", "BRAIN_DB", "BRAIN_UI_PORT"] as const;
 
 type SavedEnv = Record<(typeof ENV_KEYS)[number], string | undefined>;
 
@@ -12,7 +12,7 @@ let savedEnv: SavedEnv;
 beforeEach(() => {
   // Snapshot current values
   savedEnv = {
-    BRAIN_ROOT: process.env["BRAIN_ROOT"],
+    BRAIN_ROOTS: process.env["BRAIN_ROOTS"],
     BRAIN_DB: process.env["BRAIN_DB"],
     BRAIN_UI_PORT: process.env["BRAIN_UI_PORT"],
   };
@@ -67,21 +67,32 @@ describe("loadConfig — defaults (no env vars set)", () => {
   });
 });
 
-describe("loadConfig — BRAIN_ROOT override", () => {
-  test("brainRoot reflects BRAIN_ROOT env var", async () => {
-    process.env["BRAIN_ROOT"] = "/tmp/my-brain";
+describe("loadConfig — BRAIN_ROOTS override", () => {
+  test("brainRoot reflects first BRAIN_ROOTS entry", async () => {
+    process.env["BRAIN_ROOTS"] = "/tmp/my-brain|personal";
     const config = await freshLoadConfig();
     expect(config.brainRoot).toBe("/tmp/my-brain");
+    expect(config.brainRoots).toEqual([{ path: "/tmp/my-brain", label: "personal" }]);
   });
 
-  test("dbPath is unaffected when only BRAIN_ROOT is set", async () => {
-    process.env["BRAIN_ROOT"] = "/tmp/my-brain";
+  test("multiple roots are parsed correctly", async () => {
+    process.env["BRAIN_ROOTS"] = "/tmp/brain|personal,/tmp/projects|project";
+    const config = await freshLoadConfig();
+    expect(config.brainRoots).toEqual([
+      { path: "/tmp/brain", label: "personal" },
+      { path: "/tmp/projects", label: "project" },
+    ]);
+    expect(config.brainRoot).toBe("/tmp/brain");
+  });
+
+  test("dbPath is unaffected when only BRAIN_ROOTS is set", async () => {
+    process.env["BRAIN_ROOTS"] = "/tmp/my-brain|personal";
     const config = await freshLoadConfig();
     expect(config.dbPath).toBe(join(homedir(), ".kronus", "brain.sqlite"));
   });
 
-  test("uiPort is unaffected when only BRAIN_ROOT is set", async () => {
-    process.env["BRAIN_ROOT"] = "/tmp/my-brain";
+  test("uiPort is unaffected when only BRAIN_ROOTS is set", async () => {
+    process.env["BRAIN_ROOTS"] = "/tmp/my-brain|personal";
     const config = await freshLoadConfig();
     expect(config.uiPort).toBe(4242);
   });
@@ -134,25 +145,26 @@ describe("loadConfig — BRAIN_UI_PORT override", () => {
   });
 });
 
-describe("loadConfig — all three env vars set simultaneously", () => {
-  test("all three overrides are applied at once", async () => {
-    process.env["BRAIN_ROOT"] = "/custom/brain";
+describe("loadConfig — all env vars set simultaneously", () => {
+  test("all overrides are applied at once", async () => {
+    process.env["BRAIN_ROOTS"] = "/custom/brain|personal";
     process.env["BRAIN_DB"] = "/custom/db.sqlite";
     process.env["BRAIN_UI_PORT"] = "7777";
 
     const config = await freshLoadConfig();
 
     expect(config.brainRoot).toBe("/custom/brain");
+    expect(config.brainRoots).toEqual([{ path: "/custom/brain", label: "personal" }]);
     expect(config.dbPath).toBe("/custom/db.sqlite");
     expect(config.uiPort).toBe(7777);
   });
 });
 
 describe("loadConfig — return shape", () => {
-  test("returned object has exactly the three expected keys", async () => {
+  test("returned object has exactly the four expected keys", async () => {
     const config = await freshLoadConfig();
     const keys = Object.keys(config).sort();
-    expect(keys).toEqual(["brainRoot", "dbPath", "uiPort"].sort());
+    expect(keys).toEqual(["brainRoot", "brainRoots", "dbPath", "uiPort"].sort());
   });
 
   test("brainRoot is a non-empty string", async () => {

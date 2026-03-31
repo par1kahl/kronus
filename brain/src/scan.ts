@@ -11,10 +11,10 @@ interface CountRow {
 const config = loadConfig();
 const db = getDb();
 
-console.log(`[brain] Scanning ${config.brainRoot}...`);
+console.log(`[brain] Scanning ${config.brainRoots.map(r => `${r.path} (${r.label})`).join(", ")}...`);
 const start = Date.now();
 
-const indexer = new Indexer(db, config.brainRoot);
+const indexer = new Indexer(db, config.brainRoots);
 const result = indexer.initialScan();
 
 const duration = ((Date.now() - start) / 1000).toFixed(1);
@@ -35,11 +35,12 @@ const orphanCount = db
   `)
   .get() ?? { count: 0 };
 
-console.log(
-  `[brain] ${nodeCount.count} notes indexed, ${edgeCount.count} edges, ${orphanCount.count} orphans (${duration}s)`
-);
-console.log(
-  `[brain] This run: ${result.indexed} new/updated, ${result.skipped} unchanged, ${result.removed} removed`
-);
+// Per-source counts
+interface SourceCount { source_root: string; count: number }
+const sourceCounts = db.query<SourceCount, []>("SELECT source_root, COUNT(*) as count FROM nodes GROUP BY source_root").all();
+
+console.log(`[brain] ${nodeCount.count} notes indexed, ${edgeCount.count} edges, ${orphanCount.count} orphans (${duration}s)`);
+console.log(`[brain] By source: ${sourceCounts.map(s => `${s.count} ${s.source_root}`).join(", ")}`);
+console.log(`[brain] This run: ${result.indexed} new/updated, ${result.skipped} unchanged, ${result.removed} removed`);
 
 closeDb();

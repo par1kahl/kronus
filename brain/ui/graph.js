@@ -8,6 +8,8 @@ let allEdges = [];
 let simulation;
 let selectedNode = null;
 let tooltip = null;
+let currentSourceFilter = 'all';
+let pendingSelectNode = null;
 
 // PARA type colors (match style.css variables)
 const COLORS = {
@@ -48,6 +50,7 @@ async function init() {
     `<span class="health" data-tip="Your brain has ${personalCount} personal notes and ${projectCount} project memories. Connect personal notes with [[note name]] to increase health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
   renderGraph(allNodes, allEdges);
+  setupSourceFilters();
   setupFilters();
   setupSearch();
 }
@@ -164,7 +167,8 @@ function renderGraph(nodes, edges) {
     .attr('fill-opacity',   d => nodeOpacity(d))
     .attr('stroke',         d => COLORS[d.para_type] || COLORS.inbox)
     .attr('stroke-opacity',  0.3)
-    .attr('stroke-width',   d => connectedIds.has(d.id) ? 3 : 1);
+    .attr('stroke-width',   d => connectedIds.has(d.id) ? 3 : 1)
+    .attr('stroke-dasharray', d => d.source_root === 'project' ? '3,2' : 'none');
 
   node.append('text')
     .text(d => {
@@ -178,10 +182,13 @@ function renderGraph(nodes, edges) {
       return deg > 3 ? '10px' : deg > 0 ? '9px' : '8px';
     });
 
-  // PARA type label below title
+  // PARA type + source label below title
   node.append('text')
     .attr('class', 'para-label')
-    .text(d => d.para_type.toUpperCase())
+    .text(d => {
+      const src = d.source_root === 'project' ? 'PRJ' : '';
+      return src ? `${d.para_type.toUpperCase()} · ${src}` : d.para_type.toUpperCase();
+    })
     .attr('dx', d => nodeRadius(d, degree) + 3)
     .attr('dy', 11);
 
@@ -205,6 +212,14 @@ function renderGraph(nodes, edges) {
       .attr('y2', d => d.target.y);
 
     node.attr('transform', d => `translate(${d.x ?? 0},${d.y ?? 0})`);
+  });
+
+  // Select pending deep-link node after simulation stabilizes
+  simulation.on('end', () => {
+    if (pendingSelectNode) {
+      selectNode(pendingSelectNode);
+      pendingSelectNode = null;
+    }
   });
 }
 
@@ -241,9 +256,10 @@ function showTooltip(event, d) {
   const el = ensureTooltip();
   const tags = d.tags || [];
   const tagStr = tags.length ? tags.map(t => '#' + t).join(' ') : '';
+  const source = d.source_root === 'project' ? '📁 project' : '🧠 personal';
   el.innerHTML =
     `<strong>${d.title}</strong><br>` +
-    `${d.para_type} · ${d.word_count ?? 0} words` +
+    `${d.para_type} · ${d.word_count ?? 0} words · ${source}` +
     (tagStr ? `<br><span style="color:#F97316;font-size:10px">${tagStr}</span>` : '');
   el.style.display = 'block';
   moveTooltip(event);
@@ -269,7 +285,9 @@ async function selectNode(d) {
   detail.classList.remove('hidden');
 
   document.getElementById('detail-title').textContent = d.title;
+  const sourceLabel = d.source_root === 'project' ? 'Project Memory' : 'Personal Brain';
   document.getElementById('detail-meta').innerHTML =
+    `<div class="meta-row"><span class="meta-label">Source</span><span class="meta-value source-badge ${d.source_root ?? 'personal'}">${sourceLabel}</span></div>` +
     `<div class="meta-row"><span class="meta-label">Type</span><span class="meta-value">${d.para_type.toUpperCase()}</span></div>` +
     `<div class="meta-row"><span class="meta-label">Path</span><span class="meta-value">${d.path}</span></div>` +
     `<div class="meta-row"><span class="meta-label">Words</span><span class="meta-value">${d.word_count ?? 0}</span></div>` +
@@ -409,6 +427,37 @@ document.getElementById('path-to').addEventListener('keydown', async e => {
   }
 });
 
+// ─── Source filters ───────────────────────────────────────────────────────────
+
+function getSourceFiltered() {
+  if (currentSourceFilter === 'all') return { nodes: allNodes, edges: allEdges };
+  const nodes = allNodes.filter(n => (n.source_root ?? 'personal') === currentSourceFilter);
+  const nodeIds = new Set(nodes.map(n => n.id));
+  const edges = allEdges.filter(e => nodeIds.has(e.source_id) && nodeIds.has(e.target_id));
+  return { nodes, edges };
+}
+
+function setupSourceFilters() {
+  document.querySelectorAll('.source-filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.source-filter').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentSourceFilter = btn.dataset.source;
+
+      // Reset PARA filter to "All"
+      document.querySelectorAll('.filter').forEach(b => b.classList.remove('active'));
+      document.querySelector('.filter[data-type="all"]').classList.add('active');
+
+      const { nodes, edges } = getSourceFiltered();
+      if (nodes.length === 0) {
+        showEmptyState(`No ${currentSourceFilter} notes`);
+      } else {
+        renderGraph(nodes, edges);
+      }
+    });
+  });
+}
+
 // ─── PARA filters ─────────────────────────────────────────────────────────────
 
 function setupFilters() {
@@ -418,28 +467,29 @@ function setupFilters() {
       btn.classList.add('active');
 
       const type = btn.dataset.type;
+      const { nodes: sourceNodes, edges: sourceEdges } = getSourceFiltered();
 
       if (type === 'all') {
-        renderGraph(allNodes, allEdges);
+        renderGraph(sourceNodes, sourceEdges);
         return;
       }
 
       if (type === 'orphan') {
         const connectedIds = new Set();
-        allEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
-        const orphans = allNodes.filter(n => !connectedIds.has(n.id));
+        sourceEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
+        const orphans = sourceNodes.filter(n => !connectedIds.has(n.id));
         if (orphans.length === 0) { showEmptyState('No orphan notes'); return; }
         renderGraph(orphans, []);
         return;
       }
 
-      const filtered = allNodes.filter(n => n.para_type === type);
+      const filtered = sourceNodes.filter(n => n.para_type === type);
       if (filtered.length === 0) {
         showEmptyState(`No ${type} notes yet`);
         return;
       }
       const filteredIds = new Set(filtered.map(n => n.id));
-      const filteredEdges = allEdges.filter(
+      const filteredEdges = sourceEdges.filter(
         e => filteredIds.has(e.source_id) && filteredIds.has(e.target_id)
       );
       renderGraph(filtered, filteredEdges);
@@ -543,7 +593,10 @@ let resizeDebounce;
 new ResizeObserver(() => {
   clearTimeout(resizeDebounce);
   resizeDebounce = setTimeout(() => {
-    if (allNodes.length > 0) renderGraph(allNodes, allEdges);
+    if (allNodes.length === 0) return;
+    // Re-apply current source filter on resize instead of resetting to all
+    const { nodes, edges } = getSourceFiltered();
+    renderGraph(nodes, edges);
   }, 200);
 }).observe(document.getElementById('graph'));
 
@@ -587,6 +640,6 @@ window.addEventListener('load', async () => {
   if (hash) {
     const path = decodeURIComponent(hash);
     const n = allNodes.find(n => n.path === path);
-    if (n) setTimeout(() => selectNode(n), 600);
+    if (n) pendingSelectNode = n;
   }
 });

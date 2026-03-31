@@ -65,6 +65,27 @@ header h1 {
 }
 #search-feedback.danger { color: var(--color-danger); }
 
+#source-filters { display: flex; gap: 3px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--color-app-border); }
+.source-filter {
+  padding: 3px 8px;
+  border: 1px solid var(--color-app-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--color-app-text-faint);
+  font-size: 10px;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+}
+.source-filter.active {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.source-filter:not(.active):hover {
+  border-color: rgba(255,255,255,0.2);
+  color: var(--color-app-text-muted);
+}
+
 #filters { display: flex; gap: 3px; }
 .filter {
   padding: 3px 8px;
@@ -138,6 +159,15 @@ aside.hidden { display: none; }
 }
 .meta-label { color: var(--color-app-text-faint); }
 .meta-value { color: var(--color-app-text); font-family: 'SF Mono', 'Menlo', monospace; font-size: 11px; }
+.source-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.source-badge.personal { background: rgba(167, 139, 250, 0.15); color: #A78BFA; }
+.source-badge.project { background: rgba(96, 165, 250, 0.15); color: #60A5FA; }
 
 #detail-tags { margin-bottom: 12px; }
 #detail-tags span {
