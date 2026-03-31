@@ -208,17 +208,51 @@ function renderGraph(nodes, edges) {
     .attr('dy', 11);
 
   // ── Events ────────────────────────────────────────────────────────────────
-  node
+  node.selectAll('circle')
     .on('mouseover', showTooltip)
     .on('mousemove', moveTooltip)
-    .on('mouseout',  hideTooltip)
+    .on('mouseout',  hideTooltip);
+
+  node.selectAll('text')
+    .on('mouseover', showTooltip)
+    .on('mousemove', moveTooltip)
+    .on('mouseout',  hideTooltip);
+
+  node
     .on('click',     (event, d) => { event.stopPropagation(); selectNode(d); })
     .on('dblclick',  (event, d) => { event.stopPropagation(); openInEditor(d.path); });
 
   // Click on background deselects
   svg.on('click', () => closeDetail());
 
+  // ── Zoom-to-fit helper ───────────────────────────────────────────────────
+  function zoomToFit(animate) {
+    if (nodes.length === 0) return;
+    const pad = 60;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      if (n.x < minX) minX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y > maxY) maxY = n.y;
+    }
+    const bw = (maxX - minX) || 100;
+    const bh = (maxY - minY) || 100;
+    const scale = Math.min(width / (bw + pad * 2), height / (bh + pad * 2), 1.5);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const tx = width / 2 - cx * scale;
+    const ty = height / 2 - cy * scale;
+    const transform = d3.zoomIdentity.translate(tx, ty).scale(scale);
+    if (animate) {
+      svg.transition().duration(400).call(zoom.transform, transform);
+    } else {
+      svg.call(zoom.transform, transform);
+    }
+  }
+
   // ── Tick ─────────────────────────────────────────────────────────────────
+  let tickCount = 0;
   simulation.on('tick', () => {
     link
       .attr('x1', d => d.source.x)
@@ -227,10 +261,16 @@ function renderGraph(nodes, edges) {
       .attr('y2', d => d.target.y);
 
     node.attr('transform', d => `translate(${d.x ?? 0},${d.y ?? 0})`);
+
+    // Fit to view early (no animation) so user never sees zoomed-in state
+    tickCount++;
+    if (tickCount === 1) zoomToFit(false);
   });
 
-  // Select pending deep-link node after simulation stabilizes
+  // Final fit after stabilization (smooth)
   simulation.on('end', () => {
+    zoomToFit(true);
+
     if (pendingSelectNode) {
       selectNode(pendingSelectNode);
       pendingSelectNode = null;
@@ -342,7 +382,9 @@ async function selectNode(d) {
       '<li style="color:var(--text-muted);cursor:default">Error loading</li>';
   }
 
-  // Highlight selected node ring
+  // Highlight selected node — thin accent ring
+  d3.selectAll('.node circle')
+    .classed('selected', n => n === d);
   d3.selectAll('.node circle')
     .attr('stroke-width', n => n === d ? 4 : 2);
 
@@ -355,19 +397,33 @@ function selectNodeByPath(path) {
   if (n) selectNode(n);
 }
 
+function selectNodeByTitle(title) {
+  const lower = title.toLowerCase();
+  const n = allNodes.find(n =>
+    n.title.toLowerCase() === lower ||
+    n.path.toLowerCase().includes(lower.replace(/\s+/g, '-'))
+  );
+  if (n) selectNode(n);
+}
+
 // ─── Close detail ─────────────────────────────────────────────────────────────
 
 function closeDetail() {
   const detail = document.getElementById('detail');
   detail.classList.add('hidden');
-  d3.selectAll('.node circle').attr('stroke-width', 2);
-  // Reset any path highlights
+  // Clear selection ring
+  d3.selectAll('.node circle').classed('selected', false).attr('stroke-width', 2);
   d3.selectAll('.node circle')
     .attr('stroke', d => {
       const connectedIds = new Set();
       allEdges.forEach(e => { connectedIds.add(e.source_id); connectedIds.add(e.target_id); });
       return connectedIds.has(d.id) ? lighten(COLORS[d.para_type] || COLORS.inbox) : '#ef4444';
     });
+  // Hide content preview
+  const contentEl = document.getElementById('detail-content');
+  contentEl.classList.add('hidden');
+  contentEl.innerHTML = '';
+  document.getElementById('btn-preview').textContent = 'View Content';
   selectedNode = null;
   window.location.hash = '';
 }
@@ -385,6 +441,111 @@ document.getElementById('btn-open').addEventListener('click', () => {
 
 function openInEditor(path) {
   fetch(`${API}/api/open?path=${encodeURIComponent(path)}`);
+}
+
+// ─── View content ────────────────────────────────────────────────────────────
+
+document.getElementById('btn-preview').addEventListener('click', async () => {
+  if (!selectedNode) return;
+  const contentEl = document.getElementById('detail-content');
+  const btn = document.getElementById('btn-preview');
+
+  // Toggle: if already showing, hide
+  if (!contentEl.classList.contains('hidden')) {
+    contentEl.classList.add('hidden');
+    contentEl.innerHTML = '';
+    btn.textContent = 'View Content';
+    return;
+  }
+
+  btn.textContent = 'Loading...';
+  try {
+    const result = await fetch(`${API}/api/content?path=${encodeURIComponent(selectedNode.path)}`).then(r => r.json());
+    if (result.error) {
+      contentEl.innerHTML = `<div class="content-error">${escHtml(result.error)}</div>`;
+    } else {
+      // Simple markdown rendering: headings, bold, italic, links, lists, code
+      contentEl.innerHTML = renderMarkdown(result.content);
+    }
+    contentEl.classList.remove('hidden');
+    btn.textContent = 'Hide Content';
+  } catch {
+    contentEl.innerHTML = '<div class="content-error">Could not load content</div>';
+    contentEl.classList.remove('hidden');
+    btn.textContent = 'Hide Content';
+  }
+});
+
+// Simple markdown → HTML (no external dependencies)
+function renderMarkdown(md) {
+  // Strip frontmatter
+  let text = md.replace(/^---[\s\S]*?---\n*/m, '');
+
+  // Escape HTML first
+  text = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Code blocks (``` ... ```)
+  text = text.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+
+  // Inline code
+  text = text.replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+
+  // Headings
+  text = text.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+  text = text.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  text = text.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  text = text.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+
+  // Bold and italic
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+  // Links [[wikilink]] — onclick navigates graph
+  text = text.replace(/\[\[([^\]]+)\]\]/g, '<span class="wikilink" onclick="selectNodeByTitle(\'$1\')">$1</span>');
+
+  // Links [text](url) — .md links navigate graph, others open externally
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, href) => {
+    if (href.endsWith('.md') || !href.includes('://')) {
+      return `<span class="wikilink" onclick="selectNodeByPath('${href.replace(/'/g, "\\'")}')">${label}</span>`;
+    }
+    return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+  });
+
+  // Unordered lists
+  text = text.replace(/^- (.+)$/gm, '<li>$1</li>');
+  text = text.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+  // Collapse adjacent <ul> tags
+  text = text.replace(/<\/ul>\s*<ul>/g, '');
+
+  // Tables (basic)
+  text = text.replace(/^\|(.+)\|$/gm, (match, content) => {
+    const cells = content.split('|').map(c => c.trim());
+    if (cells.every(c => /^[-:]+$/.test(c))) return ''; // separator row
+    const tag = 'td';
+    return '<tr>' + cells.map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
+  });
+  text = text.replace(/(<tr>[\s\S]*?<\/tr>)/g, '<table>$1</table>');
+  text = text.replace(/<\/table>\s*<table>/g, '');
+
+  // Paragraphs (double newlines)
+  text = text.replace(/\n\n+/g, '</p><p>');
+  text = '<p>' + text + '</p>';
+
+  // Clean up empty paragraphs
+  text = text.replace(/<p>\s*<\/p>/g, '');
+  text = text.replace(/<p>(<h[1-4]>)/g, '$1');
+  text = text.replace(/(<\/h[1-4]>)<\/p>/g, '$1');
+  text = text.replace(/<p>(<pre>)/g, '$1');
+  text = text.replace(/(<\/pre>)<\/p>/g, '$1');
+  text = text.replace(/<p>(<ul>)/g, '$1');
+  text = text.replace(/(<\/ul>)<\/p>/g, '$1');
+  text = text.replace(/<p>(<table>)/g, '$1');
+  text = text.replace(/(<\/table>)<\/p>/g, '$1');
+
+  return text;
 }
 
 // ─── Copy path ────────────────────────────────────────────────────────────────

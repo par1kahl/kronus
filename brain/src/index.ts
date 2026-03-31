@@ -541,6 +541,44 @@ const uiServer = Bun.serve({
       return Response.json({ opened: path }, { headers: corsHeaders });
     }
 
+    if (url.pathname === "/api/content") {
+      const notePath = url.searchParams.get("path");
+      if (!notePath) {
+        return Response.json(
+          { error: "path required" },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      // Look up the node to find its source_root
+      interface ContentRow { source_root: string; content: string }
+      const row = db
+        .query<ContentRow, [string]>(
+          "SELECT source_root, content FROM nodes WHERE path = ?"
+        )
+        .get(notePath);
+      if (!row) {
+        return Response.json(
+          { error: "note not found" },
+          { status: 404, headers: corsHeaders }
+        );
+      }
+      // Try to read the raw file for full content (DB content may be stripped)
+      const root = config.brainRoots.find(r => r.label === row.source_root);
+      let rawContent = row.content;
+      if (root) {
+        const abs = resolve(root.path, notePath);
+        if (abs.startsWith(resolve(root.path) + "/")) {
+          try {
+            const file = Bun.file(abs);
+            if (await file.exists()) {
+              rawContent = await file.text();
+            }
+          } catch { /* fall back to DB content */ }
+        }
+      }
+      return Response.json({ path: notePath, content: rawContent }, { headers: corsHeaders });
+    }
+
     // ── Static files ──────────────────────────────────────────────────────────
 
     const filePath = url.pathname === "/" ? "/index.html" : url.pathname;
