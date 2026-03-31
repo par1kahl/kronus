@@ -485,31 +485,25 @@ export class TelegramRouter {
     // /help command
     this.bot.command("help", async (ctx) => {
       await ctx.reply(
-        "*Kronus Daemon v4.2*\n\n" +
-        "Send a message to start a Claude session for this project.\n\n" +
-        "*Setup:*\n" +
-        "/setup — Connect this group to a project\n\n" +
-        "*Session Control:*\n" +
-        "/mode <plan|accept|default> — Switch permission mode\n" +
-        "/new — Start fresh session\n" +
-        "/stop — Stop running session\n" +
-        "/resume <id> — Attach to existing session\n" +
-        "/switch <id> — Switch to a different session\n" +
-        "/sessions — List all sessions\n" +
-        "/history — Past sessions for this group\n\n" +
-        "*Collaborator Mode:*\n" +
-        "/c <message> — Send message to Claude (in collab mode)\n" +
-        "/collab list — Who has Claude access\n" +
-        "/collab add <id> — Grant Claude access\n" +
-        "/collab remove <id> — Revoke Claude access\n" +
-        "/collab on|off|auto — Control collaborator mode\n\n" +
-        "*Permissions:*\n" +
-        "/trust <tool> — Add tool to allowed list\n\n" +
-        "*Info:*\n" +
-        "/status — This group's session info\n" +
-        "/help — This message\n\n" +
-        "*Files:*\n" +
-        "Send photos or documents — they get downloaded and passed to Claude.",
+        "*What I can do:*\n\n" +
+        "💬 Just send me a message — describe what you need and I'll handle it\n" +
+        "📎 Send photos or documents — I can read and work with them\n\n" +
+        "*Getting started:*\n" +
+        "/setup — Connect this group to a project\n" +
+        "/new — Start a fresh conversation\n" +
+        "/stop — Pause the current task\n" +
+        "/status — See what I'm working on\n\n" +
+        "*Conversations:*\n" +
+        "/sessions — See all active conversations\n" +
+        "/history — Past conversations for this group\n" +
+        "/resume — Pick up where you left off\n\n" +
+        "*Team:*\n" +
+        "/collab on — Let others in this group talk to me\n" +
+        "/collab list — See who has access\n\n" +
+        "*Tips:*\n" +
+        "• I remember our conversations and your preferences\n" +
+        "• I'll always ask before doing anything irreversible\n" +
+        "• You can use me from your phone or computer",
         { parse_mode: "Markdown" }
       )
     })

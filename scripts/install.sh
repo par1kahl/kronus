@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Install Kronus v5.0 (agents, skills, daemon, Telegram bot)
+# install.sh — Install Kronus v5.5 (AI assistant setup)
 # Usage: ./scripts/install.sh [--skip-daemon] [--uninstall] [--dry-run]
 
 set -euo pipefail
@@ -36,7 +36,7 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       echo "Usage: $0 [--skip-daemon] [--uninstall] [--dry-run]"
       echo ""
-      echo "Install Kronus v5.0 — AI operating system with Telegram control plane."
+      echo "Install Kronus — your AI that builds, remembers, and works across everything."
       echo ""
       echo "Options:"
       echo "  --skip-daemon  Skip Telegram daemon setup"
@@ -93,7 +93,7 @@ fi
 
 # ─── Dependency Check ──────────────────────────────────────────────────────
 
-log_header "Kronus v5.0 — Installation"
+log_header "Kronus — Setup"
 
 check_dep() {
   if command -v "$1" &>/dev/null; then
@@ -148,7 +148,7 @@ fi
 # ─── Install Agents, Skills, Rules ────────────────────────────────────────
 
 TARGET="$HOME/.claude"
-log_header "Installing Agents, Skills & Rules"
+log_header "Setting Up AI Capabilities"
 
 run mkdir -p "$TARGET/agents" "$TARGET/skills" "$TARGET/rules"
 
@@ -161,7 +161,7 @@ for f in "$KRONUS_ROOT"/.claude/agents/*.md; do
   run cp "$f" "$TARGET/agents/$name"
   ((agent_count++))
 done
-log_success "Installed $agent_count agents"
+log_success "Installed $agent_count AI specialists"
 
 # Skills
 skill_count=0
@@ -174,7 +174,7 @@ for d in "$KRONUS_ROOT"/.claude/skills/*/; do
   done
   ((skill_count++))
 done
-log_success "Installed $skill_count skills"
+log_success "Installed $skill_count quick actions"
 
 # Rules
 rule_count=0
@@ -334,11 +334,12 @@ fi
 
 # ─── Summary ───────────────────────────────────────────────────────────────
 
-log_header "Installation Complete — Kronus v5.0"
+log_header "Setup Complete"
 echo ""
-log_info "Installed:"
-log_info "  $agent_count agents, $skill_count skills, $rule_count rules"
-log_info "  Personal assistant: $KRONUS_NAME (~/second-brain/kronus/)"
+log_info "Your AI is ready:"
+log_info "  $agent_count specialists, $skill_count quick actions"
+log_info "  Personal assistant: $KRONUS_NAME"
+log_info "  Knowledge base: ~/second-brain/"
 if ! $SKIP_DAEMON; then
   log_info "  Daemon: ~/.claude/daemon/"
   log_info "  Dashboard: http://localhost:8420"
@@ -365,8 +366,8 @@ elif ! $SKIP_DAEMON; then
   log_info "  3. Add your user ID to ~/.claude/channels/telegram/access.json → allowFrom"
   log_info "  4. Start: ~/.claude/daemon/scripts/kronus-daemon.sh start"
 else
-  log_info "  Agents and skills are available in Claude Code."
-  log_info "  Run 'claude' in any directory to start."
+  log_info "  Your AI is ready to use."
+  log_info "  Run 'claude' in any directory to start a conversation."
 fi
 echo ""
 log_info "Documentation: https://github.com/par1k/claude-kronus"
