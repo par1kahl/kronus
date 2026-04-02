@@ -9,8 +9,8 @@
 - [x] Daemon version strings — v5.5, no "Control Plane"
 - [x] Phavella references removed (verified clean)
 
-### Phase 2: Interview & Setup Rewrite
-- [x] 5-question conversational interview in install.sh
+### Phase 2: Onboarding & Setup Rewrite
+- [x] 5-question onboarding flow in install.sh
 - [x] 8 profession templates (developer, researcher, lawyer, consultant, business, writer, student, default)
 - [x] Profession-specific folder structures and starter notes with wikilinks
 - [x] Conditional Telegram setup (only if user wants phone access)
