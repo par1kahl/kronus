@@ -15,7 +15,7 @@
 
 ## Overview
 
-Par1kKronus is a hybrid agent + skill system that gives anyone Claude Code's full capabilities. Developers use agents for code, testing, and deployment. Professionals in any domain use agents for research, analysis, building tools, and workflow automation. Personalized through a setup interview. It runs globally on macOS via Claude Code.
+Par1kKronus is a hybrid agent + skill system that gives anyone Claude Code's full capabilities. Developers use agents for code, testing, and deployment. Professionals in any domain use agents for research, analysis, building tools, and workflow automation. Personalized through a onboarding. It runs globally on macOS via Claude Code.
 
 **Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 10 MCP servers + 4 teams + hooks + Telegram daemon.
 
