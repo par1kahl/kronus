@@ -9,6 +9,7 @@ let simulation;
 let selectedNode = null;
 let tooltip = null;
 let currentSourceFilter = 'all';
+let currentProjectFilter = 'all';
 let pendingSelectNode = null;
 
 // PARA type colors (match style.css variables)
@@ -49,8 +50,12 @@ async function init() {
     `<span class="counts">${personalCount} notes · ${projectCount} memories · ${total_edges} connections</span>` +
     `<span class="health" data-tip="You have ${personalCount} personal notes and ${projectCount} AI conversation memories. Link notes to each other with [[note name]] to build stronger connections and improve health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
+  // Populate project dropdown from node paths
+  populateProjectDropdown();
+
   renderGraph(allNodes, allEdges);
   setupSourceFilters();
+  setupProjectFilter();
   setupFilters();
   setupSearch();
 }
@@ -179,14 +184,14 @@ function renderGraph(nodes, edges) {
 
   node.append('text')
     .text(d => {
-      const maxLen = nodes.length > 30 ? 16 : nodes.length > 15 ? 20 : 28;
+      const maxLen = nodes.length > 50 ? 18 : nodes.length > 20 ? 22 : 30;
       return d.title.length > maxLen ? d.title.slice(0, maxLen - 2) + '…' : d.title;
     })
-    .attr('dx', d => nodeRadius(d, degree) + 3)
-    .attr('dy', 1)
+    .attr('dx', d => nodeRadius(d, degree) + 4)
+    .attr('dy', 2)
     .style('font-size', d => {
       const deg = degree.get(d.id) || 0;
-      return deg > 3 ? '10px' : deg > 0 ? '9px' : '8px';
+      return deg > 3 ? '12px' : deg > 0 ? '11px' : '10px';
     });
 
   // Category + source label below title
@@ -607,11 +612,73 @@ document.getElementById('path-to').addEventListener('keydown', async e => {
 // ─── Source filters ───────────────────────────────────────────────────────────
 
 function getSourceFiltered() {
-  if (currentSourceFilter === 'all') return { nodes: allNodes, edges: allEdges };
-  const nodes = allNodes.filter(n => (n.source_root ?? 'personal') === currentSourceFilter);
+  let nodes = allNodes;
+
+  // Source filter
+  if (currentSourceFilter !== 'all') {
+    nodes = nodes.filter(n => (n.source_root ?? 'personal') === currentSourceFilter);
+  }
+
+  // Project filter (only applies to project memories)
+  if (currentProjectFilter !== 'all') {
+    nodes = nodes.filter(n => {
+      if ((n.source_root ?? 'personal') === 'personal') return true; // always show personal
+      return extractProjectName(n.path) === currentProjectFilter;
+    });
+  }
+
   const nodeIds = new Set(nodes.map(n => n.id));
   const edges = allEdges.filter(e => nodeIds.has(e.source_id) && nodeIds.has(e.target_id));
   return { nodes, edges };
+}
+
+function extractProjectName(path) {
+  // Project memory paths look like: "memory/MEMORY.md" or "memory/file.md"
+  // The project name comes from the directory structure in ~/.claude/projects/<name>/memory/
+  // But in the DB, path is relative to the root. We need to use the full path context.
+  // For now, use the grandparent dir from the original path structure
+  const parts = path.split('/');
+  if (parts.length >= 2 && parts[parts.length - 2] === 'memory') {
+    return parts.slice(0, -2).join('/') || parts[0];
+  }
+  return parts[0] || path;
+}
+
+function populateProjectDropdown() {
+  const select = document.getElementById('project-filter');
+  const projects = new Set();
+
+  for (const n of allNodes) {
+    if ((n.source_root ?? 'personal') === 'project') {
+      projects.add(extractProjectName(n.path));
+    }
+  }
+
+  const sorted = [...projects].sort();
+  for (const proj of sorted) {
+    const opt = document.createElement('option');
+    opt.value = proj;
+    // Clean up the project name for display
+    const display = proj
+      .replace(/-Users-par1k-Desktop-/i, '')
+      .replace(/-Users-par1k-/i, '')
+      .replace(/^-/, '')
+      .replace(/-/g, ' / ');
+    opt.textContent = display || proj;
+    select.appendChild(opt);
+  }
+}
+
+function setupProjectFilter() {
+  document.getElementById('project-filter').addEventListener('change', (e) => {
+    currentProjectFilter = e.target.value;
+    const { nodes, edges } = getSourceFiltered();
+    if (nodes.length === 0) {
+      showEmptyState('No notes for this project');
+    } else {
+      renderGraph(nodes, edges);
+    }
+  });
 }
 
 function setupSourceFilters() {

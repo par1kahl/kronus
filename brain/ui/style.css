@@ -96,6 +96,18 @@ header h1 {
   color: var(--color-app-text-muted);
 }
 
+#project-filter {
+  padding: 3px 8px;
+  border: 1px solid var(--color-app-border);
+  border-radius: 3px;
+  background: var(--color-app-bg);
+  color: var(--color-app-text-muted);
+  font-size: 10px;
+  cursor: pointer;
+  margin-right: 6px;
+}
+#project-filter:focus { outline: none; border-color: var(--color-accent); }
+
 #filters { display: flex; gap: 3px; }
 .filter {
   padding: 3px 8px;
@@ -313,17 +325,25 @@ aside.hidden {
   filter: drop-shadow(0 0 6px var(--color-accent));
 }
 .node text {
-  font-size: 9px;
-  fill: var(--color-app-text-muted);
+  font-size: 10px;
+  fill: var(--color-app-text);
   pointer-events: all;
   cursor: pointer;
   user-select: none;
+  paint-order: stroke;
+  stroke: var(--color-app-bg);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .node .para-label {
-  font-size: 7px;
+  font-size: 9px;
   fill: var(--color-app-text-faint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  paint-order: stroke;
+  stroke: var(--color-app-bg);
+  stroke-width: 2px;
 }
 
 /* Links — MUST be visible on black bg */
