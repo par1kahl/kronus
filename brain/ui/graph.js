@@ -633,38 +633,41 @@ function getSourceFiltered() {
 }
 
 function extractProjectName(path) {
-  // Project memory paths look like: "memory/MEMORY.md" or "memory/file.md"
-  // The project name comes from the directory structure in ~/.claude/projects/<name>/memory/
-  // But in the DB, path is relative to the root. We need to use the full path context.
-  // For now, use the grandparent dir from the original path structure
-  const parts = path.split('/');
-  if (parts.length >= 2 && parts[parts.length - 2] === 'memory') {
-    return parts.slice(0, -2).join('/') || parts[0];
-  }
-  return parts[0] || path;
+  // Path format: -Users-par1k-Desktop-par1k-PROJECT/memory/file.md
+  // Project name is everything before /memory/
+  const idx = path.indexOf('/memory/');
+  if (idx > 0) return path.substring(0, idx);
+  // Fallback: first path segment
+  return path.split('/')[0] || path;
+}
+
+function cleanProjectDisplay(raw) {
+  // -Users-par1k-Desktop-par1k-claude-kronus → claude-kronus
+  // -Users-par1k-Desktop-upwork-zain → upwork / zain
+  return raw
+    .replace(/-Users-[^-]+-Desktop-par1k-/i, '')
+    .replace(/-Users-[^-]+-Desktop-/i, '')
+    .replace(/-Users-[^-]+-/i, '')
+    .replace(/^-/, '')
+    .replace(/-/g, ' / ');
 }
 
 function populateProjectDropdown() {
   const select = document.getElementById('project-filter');
-  const projects = new Set();
+  const projects = new Map(); // raw → count
 
   for (const n of allNodes) {
     if ((n.source_root ?? 'personal') === 'project') {
-      projects.add(extractProjectName(n.path));
+      const proj = extractProjectName(n.path);
+      projects.set(proj, (projects.get(proj) || 0) + 1);
     }
   }
 
-  const sorted = [...projects].sort();
-  for (const proj of sorted) {
+  const sorted = [...projects.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [proj, count] of sorted) {
     const opt = document.createElement('option');
     opt.value = proj;
-    // Clean up the project name for display
-    const display = proj
-      .replace(/-Users-par1k-Desktop-/i, '')
-      .replace(/-Users-par1k-/i, '')
-      .replace(/^-/, '')
-      .replace(/-/g, ' / ');
-    opt.textContent = display || proj;
+    opt.textContent = `${cleanProjectDisplay(proj)} (${count})`;
     select.appendChild(opt);
   }
 }
