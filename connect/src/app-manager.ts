@@ -152,6 +152,10 @@ interface McpConfig {
 }
 
 async function getMcpJsonPath(): Promise<string> {
+  // KRONUS_MCP_JSON_PATH override for safe testing without touching ~/.claude/mcp.json
+  if (process.env["KRONUS_MCP_JSON_PATH"]) {
+    return process.env["KRONUS_MCP_JSON_PATH"];
+  }
   const { homedir } = await import("os");
   return join(homedir(), ".claude", "mcp.json");
 }

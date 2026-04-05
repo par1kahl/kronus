@@ -1,4 +1,4 @@
-# Par1kKronus v4.1 → v5.3 — AI Second Brain System
+# Par1kKronus v4.1 → v5.3 — Claude Code Operating System
 
 ## Active Work: v5.3 Platform & Marketplace
 
@@ -15,7 +15,7 @@
 
 ## Overview
 
-Par1kKronus is a hybrid agent + skill system that gives anyone Claude Code's full capabilities. Developers use agents for code, testing, and deployment. Professionals in any domain use agents for research, analysis, building tools, and workflow automation. Personalized through a onboarding. It runs globally on macOS via Claude Code.
+Par1kKronus is a hybrid agent + skill system for AI engineering, full-stack development, security auditing, lead generation, and business automation. It runs globally on macOS via Claude Code.
 
 **Architecture:** 10 agents (complex multi-turn) + 19 skills (quick workflows) + 10 MCP servers + 4 teams + hooks + Telegram daemon.
 
@@ -121,17 +121,6 @@ Node.js/Bun daemon that turns Telegram into a full control plane:
 - **External system interaction** → MCP server
 - **Multiple independent tasks** → Parallel execution
 - **Large cross-cutting work** → Team swarm
-
-## Future: v6.x Strategy-Driven Features
-
-See `kronus-marketing/planning/dev-todos.md` for the full roadmap:
-- v6.1: Voice Mode, scheduled task manager, notification digests
-- v6.2: Computer Use agent, natural language dashboard, GUI recipes
-- v6.3: Professional workflow templates (medical, financial, academic, legal), cross-instance memory
-- v6.4: Policy engine, client portal, approval delegation
-- v6.5: Multi-channel (Slack, Discord), OpenClaw MCP adapter
-
-v5.x stays focused on Hub marketplace and knowledge graph. v6.x is the expansion to any profession.
 
 ## Key Paths
 

@@ -9,6 +9,7 @@ let simulation;
 let selectedNode = null;
 let tooltip = null;
 let currentSourceFilter = 'all';
+let currentProjectFilter = 'all';
 let pendingSelectNode = null;
 
 // PARA type colors (match style.css variables)
@@ -49,8 +50,12 @@ async function init() {
     `<span class="counts">${personalCount} notes · ${projectCount} memories · ${total_edges} connections</span>` +
     `<span class="health" data-tip="You have ${personalCount} personal notes and ${projectCount} AI conversation memories. Link notes to each other with [[note name]] to build stronger connections and improve health.">Health: ${health > 1 ? Math.round(health) : (health * 100).toFixed(0)}%</span>`;
 
+  // Populate project dropdown from node paths
+  populateProjectDropdown();
+
   renderGraph(allNodes, allEdges);
   setupSourceFilters();
+  setupProjectFilter();
   setupFilters();
   setupSearch();
 }
@@ -179,14 +184,14 @@ function renderGraph(nodes, edges) {
 
   node.append('text')
     .text(d => {
-      const maxLen = nodes.length > 30 ? 16 : nodes.length > 15 ? 20 : 28;
+      const maxLen = nodes.length > 50 ? 18 : nodes.length > 20 ? 22 : 30;
       return d.title.length > maxLen ? d.title.slice(0, maxLen - 2) + '…' : d.title;
     })
-    .attr('dx', d => nodeRadius(d, degree) + 3)
-    .attr('dy', 1)
+    .attr('dx', d => nodeRadius(d, degree) + 4)
+    .attr('dy', 2)
     .style('font-size', d => {
       const deg = degree.get(d.id) || 0;
-      return deg > 3 ? '10px' : deg > 0 ? '9px' : '8px';
+      return deg > 3 ? '12px' : deg > 0 ? '11px' : '10px';
     });
 
   // Category + source label below title
@@ -607,11 +612,76 @@ document.getElementById('path-to').addEventListener('keydown', async e => {
 // ─── Source filters ───────────────────────────────────────────────────────────
 
 function getSourceFiltered() {
-  if (currentSourceFilter === 'all') return { nodes: allNodes, edges: allEdges };
-  const nodes = allNodes.filter(n => (n.source_root ?? 'personal') === currentSourceFilter);
+  let nodes = allNodes;
+
+  // Source filter
+  if (currentSourceFilter !== 'all') {
+    nodes = nodes.filter(n => (n.source_root ?? 'personal') === currentSourceFilter);
+  }
+
+  // Project filter (only applies to project memories)
+  if (currentProjectFilter !== 'all') {
+    nodes = nodes.filter(n => {
+      if ((n.source_root ?? 'personal') === 'personal') return true; // always show personal
+      return extractProjectName(n.path) === currentProjectFilter;
+    });
+  }
+
   const nodeIds = new Set(nodes.map(n => n.id));
   const edges = allEdges.filter(e => nodeIds.has(e.source_id) && nodeIds.has(e.target_id));
   return { nodes, edges };
+}
+
+function extractProjectName(path) {
+  // Path format: -Users-par1k-Desktop-par1k-PROJECT/memory/file.md
+  // Project name is everything before /memory/
+  const idx = path.indexOf('/memory/');
+  if (idx > 0) return path.substring(0, idx);
+  // Fallback: first path segment
+  return path.split('/')[0] || path;
+}
+
+function cleanProjectDisplay(raw) {
+  // -Users-par1k-Desktop-par1k-claude-kronus → claude-kronus
+  // -Users-par1k-Desktop-upwork-zain → upwork / zain
+  return raw
+    .replace(/-Users-[^-]+-Desktop-par1k-/i, '')
+    .replace(/-Users-[^-]+-Desktop-/i, '')
+    .replace(/-Users-[^-]+-/i, '')
+    .replace(/^-/, '')
+    .replace(/-/g, ' / ');
+}
+
+function populateProjectDropdown() {
+  const select = document.getElementById('project-filter');
+  const projects = new Map(); // raw → count
+
+  for (const n of allNodes) {
+    if ((n.source_root ?? 'personal') === 'project') {
+      const proj = extractProjectName(n.path);
+      projects.set(proj, (projects.get(proj) || 0) + 1);
+    }
+  }
+
+  const sorted = [...projects.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [proj, count] of sorted) {
+    const opt = document.createElement('option');
+    opt.value = proj;
+    opt.textContent = `${cleanProjectDisplay(proj)} (${count})`;
+    select.appendChild(opt);
+  }
+}
+
+function setupProjectFilter() {
+  document.getElementById('project-filter').addEventListener('change', (e) => {
+    currentProjectFilter = e.target.value;
+    const { nodes, edges } = getSourceFiltered();
+    if (nodes.length === 0) {
+      showEmptyState('No notes for this project');
+    } else {
+      renderGraph(nodes, edges);
+    }
+  });
 }
 
 function setupSourceFilters() {
