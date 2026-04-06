@@ -70,3 +70,34 @@ daemon/node_modules/
 daemon/dashboard/node_modules/
 daemon/dashboard/dist/
 daemon/.next/
+
+# Daemon audit artifacts (belong in daemon repo)
+daemon-audit-scripts/
+daemon-audit-src/
+
+# Hub build artifacts (v5.3+)
+hub/node_modules/
+connect/node_modules/
+demo-apps/*/node_modules/
+connect/.claude/
+hub/.claude/
+brain/.claude/
+
+# Internal planning docs (not for public repo)
+docs/BUILD-PLAN-*.md
+docs/BUILD-STATUS.md
+docs/SECURITY-FINDINGS.md
+docs/TODO-*.md
+docs/plan-*.md
+docs/v4.1-decisions*.md
+docs/v4.1-youtube-content*.md
+docs/INSTALLATION 2.md
+docs/SETUP 2.md
+setup_reference_docs/
+PROJECT_COMPLETE.md
+TESTING_PLAN.md
+
+# macOS filename duplicates
+*\ 2.sh
+*\ 2.md
+.internal-docs-backup/

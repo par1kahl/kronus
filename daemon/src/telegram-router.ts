@@ -31,15 +31,27 @@ export class TelegramRouter {
 
     const callbacks: SessionCallbacks = {
       onText: this.handleText.bind(this),
+      onStreamText: async (_groupId: string, _partial: string) => { /* streaming handled by onText */ },
+      onStreamEnd: async (_groupId: string) => { /* no-op */ },
       onStatus: this.handleStatus.bind(this),
       onQuestion: this.handleQuestion.bind(this),
       onError: this.handleError.bind(this),
+      onReaction: this.handleReaction.bind(this),
+      onTyping: this.handleTyping.bind(this),
+      onFileSend: this.handleFileSend.bind(this),
+      onActivity: (_groupId: string, _type: string, _data: Record<string, unknown>) => { /* activity tracking */ },
+      onPermissionDenied: this.handlePermissionDenied.bind(this),
       onSessionEnd: this.handleSessionEnd.bind(this),
     }
 
     this.sessionManager = new SessionManager(callbacks, logger, sessionTimeoutMs)
     this.collaboratorManager = new CollaboratorManager(this.bot, logger)
     this.setupHandlers()
+  }
+
+  /** Expose session manager for API server */
+  getSessionManager(): SessionManager {
+    return this.sessionManager
   }
 
   /** Set up grammy message handlers */
@@ -53,13 +65,14 @@ export class TelegramRouter {
       if (data.startsWith("menu_")) {
         const cmd = data.replace("menu_", "")
         const noArgCommands: Record<string, string> = {
-          new: "Session reset. Next message starts a fresh conversation.",
-          stop: "Use /stop to stop the current session.",
-          sessions: "Use /sessions to see all active sessions.",
-          history: "Use /history to see past sessions.",
-          status: "Use /status to see session info.",
-          help: "Use /help for the full command list.",
+          new: "Starting a fresh conversation.",
+          stop: "Use /stop to pause the current task.",
+          sessions: "Use /sessions to see all conversations.",
+          history: "Use /history to see past conversations.",
+          status: "Use /status to see what's happening.",
+          help: "Use /help for the full guide.",
           setup: "Use /setup or /setup <path> to connect a project.",
+          brain: "Use /brain to access your knowledge graph.",
         }
         const argCommands: Record<string, string> = {
           mode: "Usage: /mode <plan|accept|default|dontask|bypass|auto>",
@@ -463,21 +476,18 @@ export class TelegramRouter {
     // /menu — interactive command buttons
     this.bot.command("menu", async (ctx) => {
       const keyboard = new InlineKeyboard()
-        .text("📂 /setup — Connect project", "menu_setup")
-        .text("ℹ️ /status — Session info", "menu_status").row()
-        .text("🆕 /new — Fresh session", "menu_new")
-        .text("🛑 /stop — Stop session", "menu_stop").row()
-        .text("🔄 /sessions — List sessions", "menu_sessions")
-        .text("📜 /history — Past sessions", "menu_history").row()
-        .text("⚙️ /mode — Permission mode", "menu_mode")
-        .text("🔀 /switch — Switch session", "menu_switch").row()
-        .text("💬 /c — Message Claude", "menu_c")
-        .text("👥 /collab — Manage access", "menu_collab").row()
-        .text("🔐 /trust — Allow tool", "menu_trust")
-        .text("❓ /help — Full help", "menu_help").row()
+        .text("📂 Connect project", "menu_setup")
+        .text("ℹ️ What's happening", "menu_status").row()
+        .text("🆕 New conversation", "menu_new")
+        .text("🛑 Pause", "menu_stop").row()
+        .text("🔄 My conversations", "menu_sessions")
+        .text("📜 History", "menu_history").row()
+        .text("🧠 Knowledge graph", "menu_brain")
+        .text("👥 Team access", "menu_collab").row()
+        .text("❓ Help", "menu_help").row()
 
       await ctx.reply(
-        "<b>Kronus Menu</b>\nTap a command to run it or see usage:",
+        "<b>Menu</b>\nTap to run:",
         { parse_mode: "HTML", reply_markup: keyboard }
       )
     })
@@ -485,36 +495,106 @@ export class TelegramRouter {
     // /help command
     this.bot.command("help", async (ctx) => {
       await ctx.reply(
-        "*Kronus Daemon v4.2*\n\n" +
-        "Send a message to start a Claude session for this project.\n\n" +
-        "*Setup:*\n" +
-        "/setup — Connect this group to a project\n\n" +
-        "*Session Control:*\n" +
-        "/mode <plan|accept|default> — Switch permission mode\n" +
-        "/new — Start fresh session\n" +
-        "/stop — Stop running session\n" +
-        "/resume <id> — Attach to existing session\n" +
-        "/switch <id> — Switch to a different session\n" +
-        "/sessions — List all sessions\n" +
-        "/history — Past sessions for this group\n\n" +
-        "*Collaborator Mode:*\n" +
-        "/c <message> — Send message to Claude (in collab mode)\n" +
-        "/collab list — Who has Claude access\n" +
-        "/collab add <id> — Grant Claude access\n" +
-        "/collab remove <id> — Revoke Claude access\n" +
-        "/collab on|off|auto — Control collaborator mode\n\n" +
-        "*Permissions:*\n" +
-        "/trust <tool> — Add tool to allowed list\n\n" +
-        "*Info:*\n" +
-        "/status — This group's session info\n" +
-        "/help — This message\n\n" +
-        "*Files:*\n" +
-        "Send photos or documents — they get downloaded and passed to Claude.",
+        "*What I can do:*\n\n" +
+        "💬 Just send me a message — describe what you need and I'll handle it\n" +
+        "📎 Send photos or documents — I can read and work with them\n\n" +
+        "*Getting started:*\n" +
+        "/setup — Connect this group to a project\n" +
+        "/new — Start a fresh conversation\n" +
+        "/stop — Pause the current task\n" +
+        "/status — See what I'm working on\n\n" +
+        "*Conversations:*\n" +
+        "/sessions — See all active conversations\n" +
+        "/history — Past conversations for this group\n" +
+        "/resume — Pick up where you left off\n\n" +
+        "*Team:*\n" +
+        "/collab on — Let others in this group talk to me\n" +
+        "/collab list — See who has access\n\n" +
+        "*Tips:*\n" +
+        "• I remember our conversations and your preferences\n" +
+        "• I'll always ask before doing anything irreversible\n" +
+        "• You can use me from your phone or computer",
         { parse_mode: "Markdown" }
       )
     })
 
-    // ─── v4.2: Setup & Onboarding ─────────────────────────────────────
+    // ─── /start — First-time welcome ──────────────────────────────────
+
+    this.bot.command("start", async (ctx) => {
+      const chatType = ctx.chat.type
+      const firstName = ctx.from?.first_name ?? "there"
+
+      if (chatType === "private") {
+        // Private chat: full welcome with suggestions
+        await ctx.reply(
+          `Hey ${firstName}! I'm your Kronus AI assistant.\n\n` +
+          "I can help you with:\n\n" +
+          "🔧 *Building tools and systems* — just describe what you need\n" +
+          "📋 *Organizing your work* — notes, documents, knowledge\n" +
+          "🔍 *Research and analysis* — I'll dig through information for you\n" +
+          "⚡ *Automating repetitive tasks* — so you can focus on what matters\n\n" +
+          "Try saying something like:\n" +
+          "_\"Help me organize my research papers\"_\n" +
+          "_\"Build me a client intake form\"_\n" +
+          "_\"Summarize my meeting notes\"_\n\n" +
+          "Type /help anytime to see what I can do.",
+          { parse_mode: "Markdown" }
+        )
+      } else {
+        // Group chat: shorter welcome with setup hint
+        await ctx.reply(
+          `Hi ${firstName}! I'm Kronus — your AI assistant.\n\n` +
+          "To get started, use /setup to connect this group to a project folder.\n" +
+          "Then just send me messages — I'll work on whatever you need.\n\n" +
+          "Type /help to see everything I can do.",
+          { parse_mode: "Markdown" }
+        )
+      }
+    })
+
+    // ─── /brain — Quick access to knowledge graph ───────────────────
+
+    this.bot.command("brain", async (ctx) => {
+      await ctx.reply(
+        "🧠 *Your Knowledge Graph*\n\n" +
+        "View your knowledge graph in the browser:\n" +
+        "http://localhost:4242\n\n" +
+        "Or from the dashboard:\n" +
+        "http://localhost:8420 → Brain tab\n\n" +
+        "Quick commands:\n" +
+        "• _\"Search my notes for [topic]\"_ — find relevant notes\n" +
+        "• _\"Create a note about [topic]\"_ — save something new\n" +
+        "• _\"What do I know about [topic]?\"_ — search your memory",
+        { parse_mode: "Markdown" }
+      )
+    })
+
+    // ─── Bot added to group — welcome message ───────────────────────
+
+    this.bot.on("my_chat_member", async (ctx) => {
+      // Only trigger when bot status changes to member/admin (added to group)
+      const newStatus = ctx.myChatMember.new_chat_member.status
+      const oldStatus = ctx.myChatMember.old_chat_member.status
+      const chatType = ctx.chat.type
+
+      if (chatType !== "private" && (newStatus === "member" || newStatus === "administrator") && oldStatus === "left") {
+        try {
+          await ctx.reply(
+            "Hi! I'm *Kronus* — your AI assistant.\n\n" +
+            "To get started:\n" +
+            "1️⃣ Use /setup to connect this group to a project folder\n" +
+            "2️⃣ Then just send me messages — I'll work on whatever you need\n\n" +
+            "I can build tools, write documents, analyze data, and remember everything for next time.\n\n" +
+            "Type /help to see all commands.",
+            { parse_mode: "Markdown" }
+          )
+        } catch (err) {
+          this.logger.warn(`Failed to send welcome in ${ctx.chat.id}: ${err}`)
+        }
+      }
+    })
+
+    // ─── Setup & Onboarding ─────────────────────────────────────────
 
     // /setup — connect this group to a project (groups only)
     this.bot.command("setup", async (ctx) => {
@@ -619,23 +699,19 @@ export class TelegramRouter {
       // Pin an intro message so everyone knows how to use Kronus
       try {
         const introText =
-          `<b>📌 Kronus — Quick Start</b>\n\n` +
+          `<b>📌 Kronus — Ready</b>\n\n` +
           `This group is connected to <b>${projectName}</b>.\n\n` +
-          `<b>How to talk to Claude:</b>\n` +
-          `• In collaborator mode: use <code>/c your message</code>\n` +
-          `• Solo mode: just type your message directly\n\n` +
-          `<b>Session:</b>\n` +
-          `/new — Fresh session\n` +
-          `/stop — Stop current session\n` +
-          `/sessions — List sessions\n` +
-          `/status — Session info\n\n` +
-          `<b>Collaboration:</b>\n` +
-          `/c &lt;message&gt; — Talk to Claude\n` +
-          `/collab list — Who has access\n\n` +
-          `<b>More:</b>\n` +
-          `/menu — Interactive command buttons\n` +
-          `/help — Full command list\n\n` +
-          `<i>Send photos or files to include them in your request.</i>`
+          `<b>Just send a message</b> to get started. Describe what you need and I'll handle it.\n\n` +
+          `<b>Useful commands:</b>\n` +
+          `/new — Start a fresh conversation\n` +
+          `/stop — Pause the current task\n` +
+          `/status — See what's happening\n` +
+          `/brain — Your knowledge graph\n` +
+          `/menu — All options\n\n` +
+          `<b>Team:</b>\n` +
+          `/c &lt;message&gt; — Talk to me when others are in the group\n` +
+          `/collab on — Let others in this group talk to me too\n\n` +
+          `<i>You can also send photos or documents — I can read and work with them.</i>`
 
         const introMsg = await this.bot.api.sendMessage(parseInt(chatId), introText, { parse_mode: "HTML" })
         await this.bot.api.pinChatMessage(parseInt(chatId), introMsg.message_id, { disable_notification: true })
@@ -1083,6 +1159,48 @@ export class TelegramRouter {
       await this.bot.api.sendMessage(chatId, `❌ ${error}`)
     } catch {
       this.logger.error(`Failed to send error to ${groupId}: ${error}`)
+    }
+  }
+
+  /** Callback: typing indicator */
+  private async handleTyping(groupId: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      await this.bot.api.sendChatAction(chatId, "typing")
+    } catch { /* best effort */ }
+  }
+
+  /** Callback: reaction emoji on a message */
+  private async handleReaction(groupId: string, messageId: number, emoji: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      await this.bot.api.setMessageReaction(chatId, messageId, [{ type: "emoji", emoji }])
+    } catch { /* reactions may not be supported */ }
+  }
+
+  /** Callback: send a file */
+  private async handleFileSend(groupId: string, filePath: string, _caption: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      const { InputFile } = await import("grammy")
+      await this.bot.api.sendDocument(chatId, new InputFile(filePath))
+    } catch (err) {
+      this.logger.error(`Failed to send file to ${groupId}: ${err}`)
+    }
+  }
+
+  /** Callback: permission denied */
+  private async handlePermissionDenied(groupId: string, denials: import("./types").PermissionDenial[], _lastMessage: string): Promise<void> {
+    const chatId = parseInt(groupId)
+    if (isNaN(chatId)) return
+    try {
+      const summary = denials.map(d => `• ${d.tool_name}: denied`).join("\n")
+      await this.bot.api.sendMessage(chatId, `⚠️ Some actions were blocked:\n${summary}`)
+    } catch {
+      this.logger.error(`Failed to send permission denial to ${groupId}`)
     }
   }
 

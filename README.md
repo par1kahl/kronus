@@ -8,88 +8,92 @@
 
 <h1 align="center">Kronus</h1>
 
-<p align="center"><strong>Your AI Second Brain. Powered by Claude Code.</strong></p>
-<p align="center"><em>Full power of AI for anyone, from anywhere, with everyone.</em></p>
+<p align="center"><strong>Your AI that builds, remembers, and works across everything.</strong></p>
+<p align="center"><em>You describe what you need. Claude builds it. Kronus remembers it.</em></p>
 
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
-  <a href="https://claude.ai/claude-code"><img src="https://img.shields.io/badge/Claude-Code-blue" alt="Claude Code" /></a>
-  <img src="https://img.shields.io/badge/Version-5.3-green" alt="Version: 5.3" />
-  <img src="https://img.shields.io/badge/Private%20Beta-Invites%20Going%20Out-orange" alt="Public Beta: Invites Going Out" />
+  <img src="https://img.shields.io/badge/Version-5.5-green" alt="Version: 5.5" />
+  <img src="https://img.shields.io/badge/Private%20Beta-Invites%20Going%20Out-orange" alt="Private Beta: Invites Going Out" />
 </p>
 
 ---
 
 ## What is Kronus?
 
-Your AI second brain. It remembers your decisions, connects to your tools, and stays with you whether you're on your phone, your laptop, or switching between them mid-thought.
+An AI that works for you. Not a chatbot. Not a copilot. A full AI system that builds tools, organizes your work, and remembers everything — across your phone, your laptop, and your team.
 
-Kronus doesn't replace you with AI. It integrates AI into how you already work. The AI executes. You decide.
+A lawyer gets a contract review system. A researcher gets a paper organizer with citation tracking. A teacher gets an auto-grading tool. A consultant gets a proposal generator that learns from past projects. You describe what you need. The AI builds it.
 
-Start a task from your desk. Pick it up on your phone while walking to lunch. Your teammate's Kronus is in the same Telegram group, already caught up. Their context, your context, shared project memory. No sync issues. No re-explaining. Just one smooth experience across devices and people.
+You don't need to know how to code. You don't need to understand AI. You just describe the outcome you want, and Kronus makes it happen. It asks before doing anything irreversible. You stay in control.
 
-Under the hood, it's powered by Claude Code. Full reasoning, full terminal access, full building power. Kronus adds the memory, the connections, the team layer, and a dashboard that puts everything under one roof.
-
----
-
-## Why Kronus
-
-### Brain
-
-Your AI's persistent intelligence. Memory, knowledge graph, todos, journal, morning briefings. Monday morning starts where Friday left off.
-
-- Decisions, architectural choices, rejected approaches. Auto-extracted from every session, stored as structured data, searchable.
-- Connected context across sessions. Who owns what module, what depends on what, how components relate.
-- Todos extracted from sessions, tracked, surfaced in briefings. Not a notes app. Automatic.
-- Morning briefings delivered to your personal DM. What changed overnight, what's blocked, what needs attention.
-
-### Connections
-
-How Kronus reaches you and your tools. Telegram, terminal, APIs, MCP servers. Start a task on your laptop, check progress from your phone.
-
-- Telegram interface with per-project groups and personal assistant DM. Send commands from your phone, get results back.
-- Terminal: Claude Code native. Full file system access, shell execution.
-- MCP servers: GitHub, Playwright, Brave Search, Context7, Filesystem, Memory, Notion, Slack, Linear. Plus add your own.
-
-### Tools
-
-What Kronus can do. Personalized agents and skills from a setup interview. Team swarms. Cost-routed to the cheapest model that handles the job.
-
-- Agents personalized from your setup interview. Planner, frontend-dev, backend-infra, code-reviewer, security-auditor, and more.
-- Skills: single-command workflows. /test-gen, /upwork-proposal, /secret-scan, /seo-article, /dep-check, and more.
-- Team swarms: engineering, security, business, content. One command spawns coordinated parallel agents.
-- Cost routing: Haiku for extraction, Sonnet for implementation, Opus for orchestration only.
-
-### Shield
-
-Security is architecture, not a checkbox. Scope guard, local-first infrastructure, approval flows, audit trails. Everything runs on your machine.
-
-- Scope guard: file-level access control. Agent requests permission before touching files outside scope.
-- Local-first: daemon, sessions, memory, dashboard all run on your machine. Your API key, your data.
-- Every sensitive operation gated. Deploy, delete, external API calls. The human decides.
-- Every access request logged. Who requested, what file, what action, what the outcome was.
-
-### Dashboard
-
-Your control center. Sessions panel, brain panel, projects panel. Accessible to everyone, not just developers.
-
-- Sessions: live activity feed, real-time token cost tracking, agent logs with file access details.
-- Brain: knowledge graph visualization, todo list, journal entries, memory search.
-- Projects: group memory, access control, approval queues, per-project cost breakdown.
+Start a task from your desk. Pick it up on your phone while walking to a meeting. Your colleague's Kronus is in the same group chat, already caught up. Shared context, no re-explaining, one smooth experience across devices and people.
 
 ---
 
-## One Prompt = Full Workflow
+## What It Does
 
-Other AI tools do one edit per prompt. Kronus executes complete pipelines.
+### Brain — It remembers everything
 
-<!-- Workflow diagram placeholder -->
+Your decisions, your preferences, your documents, your work patterns. Kronus builds a personal knowledge graph that grows smarter over time.
 
-This is real. [Krontent](https://github.com/par1kahl/krontent) is a production app built this way: AI-powered carousel generator with Telegram approval workflow and local rendering. One prompt triggers the full pipeline. [kron-demo](https://github.com/par1kahl/kron-demo) extends the same model to video. Same pattern: Telegram, local compute, team collaboration. The Kronus app ecosystem is growing.
+- Notes, documents, and research — organized the way your profession thinks
+- Decisions from every conversation — automatically extracted and searchable
+- Cross-project memory — context from one project available in another
+- Morning briefings — what changed overnight, what needs your attention
+
+### Connections — Talk to it from anywhere
+
+Your phone, your laptop, your team chat. Start a conversation in one place, continue it in another.
+
+- Telegram — send messages, photos, documents from your phone
+- Terminal — full power for technical work
+- Team groups — multiple people, one shared AI assistant
+- External tools — connect to GitHub, Slack, Notion, Linear, and more
+
+### Tools — A team of AI specialists
+
+Behind the scenes, Kronus has specialists for different types of work. You don't need to know they exist — just describe what you need and the right one handles it.
+
+- Research and analysis
+- Writing and content creation
+- Data organization and visualization
+- Security and compliance review
+- Project planning and coordination
+- Cost-optimized — uses the most efficient AI for each task
+
+### Shield — You stay in control
+
+Nothing happens without your approval. Everything runs on your machine. Your data stays yours.
+
+- Every action can be reviewed before execution
+- Sensitive operations always require your OK
+- Everything logged — full audit trail of what was done and why
+- Local-first — your machine, your data, your API key
+
+### Dashboard — See everything at a glance
+
+A visual control center that shows what Kronus knows, what it's doing, and what it costs.
+
+- Knowledge graph — see how your notes and memories connect
+- Active conversations — what's running, what's waiting
+- Usage tracking — how much AI you're using and where
+- Project overview — status across all your work
 
 ---
 
-## Quick Start
+## Real Results
+
+This isn't a demo. These are production systems built by describing what was needed:
+
+- **[Krontent](https://github.com/par1kahl/krontent)** — AI content factory. 6 content types, 72 components, 13 platform formats. 221 passing tests. Built by saying "build me a content creation pipeline."
+- **[kron-demo](https://github.com/par1kahl/kron-demo)** — AI demo video platform. Record your screen, AI builds a polished demo. 18 components, 9 layouts. Built by saying "turn screen recordings into professional demos."
+
+The same power works for any profession. "Build me a case management system." "Create a student progress tracker." "Make a client intake form that remembers past interactions." You describe it. Kronus builds it.
+
+---
+
+## Get Started
 
 > **Private beta launching. Invites going out now.** [Request access at kronus.tech](https://kronus.tech) or reach out on [Twitter](https://x.com/par1kahl).
 
@@ -100,35 +104,34 @@ git clone https://github.com/par1kahl/kronus.git
 cd kronus && ./scripts/install.sh
 ```
 
-The installer interviews you, generates your personalized setup, and configures everything. Under 10 minutes.
+The setup takes about 10 minutes. It asks you a few questions — your name, what you do, how you like to work — then configures everything for your profession. No technical knowledge needed.
 
 [Full setup guide](docs/SETUP.md)
 
 ---
 
-## Architecture
+## How It Works
 
-Everything runs locally on your machine with your own Claude Code subscription. No hosted backend, no third-party servers. External connections only happen when you explicitly configure them.
+Everything runs on your machine. No cloud servers, no third-party data processing. Kronus coordinates AI sessions that have full reasoning and building capability.
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│              Your Devices & Services                 │
-│  Phone  -  Laptop  -  Gmail  -  Docs  -  APIs       │
+│                  You & Your Devices                  │
+│       Phone  ·  Laptop  ·  Team Chat  ·  Email      │
 └──────┬─────────────┬──────────────┬─────────────────┘
        │             │              │
 ┌──────▼─────────────▼──────────────▼─────────────────┐
-│                  Kronus Daemon                        │
+│                     Kronus                            │
 │                                                      │
-│  Memory  -  Router  -  Scope Guard  -  Personas      │
-│  Agent Swarms  -  Skills  -  MCP Servers             │
-│  Dashboard  -  Knowledge Graph  -  Journal           │
+│  Memory  ·  Knowledge Graph  ·  AI Specialists       │
+│  Dashboard  ·  Security  ·  Team Coordination        │
 │                                                      │
 └──────┬──────────────────────────────────────────────┘
        │
 ┌──────▼──────────────────────────────────────────────┐
-│               Claude Code Sessions                   │
-│  Persistent processes with full reasoning power      │
-│  One session per project, resumable across restarts  │
+│                    AI Engine                          │
+│     Full reasoning · Building · Analysis · Writing   │
+│     One session per project · Resumes across restarts│
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -136,12 +139,12 @@ Everything runs locally on your machine with your own Claude Code subscription. 
 
 ## Ecosystem
 
-Kronus is not just one tool. It's a growing ecosystem:
+Kronus is growing. Apps built on the platform:
 
-- **[Krontent](https://github.com/par1kahl/krontent)** - AI carousel generator with Telegram approval workflow
-- **[kron-demo](https://github.com/par1kahl/kron-demo)** - AI video generation with the same local-first pattern
-- **Kronus Hub** (v5.3) - App marketplace with MCP gateway, WebSocket relay, Stripe billing
-- **Kronus Brain** (v5.4) - Knowledge graph second brain with SQLite indexing and D3 visualization
+- **Kronus Brain** — Personal knowledge graph. 456 tests. Every note, decision, and memory connected and searchable.
+- **Kronus Hub** — App marketplace. Share and discover tools built by others. Stripe billing. WebSocket relay for cross-device connections.
+- **[Krontent](https://github.com/par1kahl/krontent)** — AI content factory for social media.
+- **[kron-demo](https://github.com/par1kahl/kron-demo)** — AI demo video builder.
 
 ---
 
@@ -149,31 +152,29 @@ Kronus is not just one tool. It's a growing ecosystem:
 
 | Version | What | Status |
 |---------|------|--------|
-| v4.1 | Telegram daemon, personas, scope guard, dashboard | Shipped |
-| v5.0 | Open source, install wizard, Docker deployment | Shipped |
-| v5.3 | Hub server, marketplace, MCP gateway, Stripe billing | Built, entering beta |
-| v5.4 | Knowledge graph second brain, SQLite indexer, D3 UI | Architecture complete |
-
-Hub UI and marketplace frontend are next. Content is being released. Beta invites going out.
+| v5.0 | Open source, setup wizard, Docker deployment | Shipped |
+| v5.3 | App marketplace, team connections, billing | Built |
+| v5.4 | Knowledge graph, visual brain, note connections | Built |
+| v5.5 | Cross-project memory, profession setup, security hardening | Built |
+| v6.1 | Voice mode, scheduled tasks, notification digests | Planned |
+| v6.2 | Screen control, natural language dashboard | Planned |
+| v6.3 | Profession templates, shared memory, tool ecosystem | Planned |
 
 ---
 
 ## Documentation
 
-- [Setup Guide](docs/SETUP.md) - Installation and personalized onboarding
-- [Dashboard](docs/DASHBOARD.md) - Live sessions, costs, permissions, logs
-- [Security](docs/SECURITY.md) - Scope guard, access control, audit trails
-- [Agents](docs/AGENT_REFERENCE.md) - Agent system and customization
-- [Skills](docs/SLASH_COMMANDS.md) - Quick-command workflows
-- [Personas](docs/PERSONAS.md) - Per-project AI identity
-- [API Reference](docs/API-REFERENCE.md) - Hub API documentation (v5.3)
-- [Developer Guide](docs/DEVELOPER-GUIDE.md) - Build marketplace apps (v5.3)
+- [Setup Guide](docs/SETUP.md) — Installation and personalized onboarding
+- [Dashboard](docs/DASHBOARD.md) — Sessions, knowledge graph, usage tracking
+- [Security](docs/SECURITY.md) — How your data stays safe
+- [API Reference](docs/API-REFERENCE.md) — For developers building on Kronus
+- [Developer Guide](docs/DEVELOPER-GUIDE.md) — Build and share tools
 
 ---
 
 ## License
 
-MIT. Full power of AI in your hands. If Kronus looks interesting, [request beta access](https://kronus.tech) and give it a :star: so others can find it.
+MIT. Your AI, your way. If Kronus looks interesting, [request beta access](https://kronus.tech) and give it a :star: so others can find it.
 
 ---
 

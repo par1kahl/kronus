@@ -537,6 +537,21 @@ Common usage patterns:
 → Consistent technology choices across projects
 ```
 
+## Brain-Aware Search (v5.4)
+
+When the user asks about notes, knowledge, or second-brain content, prefer brain-mcp tools over filesystem MCP:
+
+| Question type | Preferred tool |
+|--------------|---------------|
+| "Search my notes for X" | brain_search |
+| "What links to X?" | brain_backlinks |
+| "What did I work on recently?" | brain_recent |
+| "Show my knowledge graph" | brain_map |
+| "What's connected to X?" | brain_graph |
+| "Read the contents of X.md" | filesystem MCP (raw read) |
+
+The brain-mcp server must be running (added to .claude/mcp.json) for these tools to be available.
+
 ## Performance Tips
 
 1. **Namespace queries are fastest** - single file read

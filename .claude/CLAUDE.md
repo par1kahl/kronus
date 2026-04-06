@@ -1,5 +1,7 @@
 # Par1kKronus v4.1 — Internal Architecture Reference
 
+> **Active work: v5.3 Platform & Marketplace.** See root `CLAUDE.md` for current v5.3 context, plan docs, and branch strategy. This file documents the base v4.1 architecture that v5.3 builds on.
+
 ## System Architecture
 
 Par1kKronus v4.1 is a hybrid agent + skill system with a Telegram control plane daemon. Agents handle complex multi-turn work. Skills handle repeatable quick workflows. MCP servers connect external tools. Teams coordinate parallel swarms. The daemon routes Telegram messages to per-project Claude Code sessions.

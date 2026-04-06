@@ -1,116 +1,160 @@
-# Setup Guide
+# Get Started with Kronus
 
-## Prerequisites
+## The Simple Way (5 minutes)
 
-- **git** — any recent version
-- **Bun** — [Install Bun](https://bun.sh/docs/installation) (`curl -fsSL https://bun.sh/install | bash`)
-- **Claude Code** — `npm install -g @anthropic-ai/claude-code` (requires Anthropic account)
-- **Telegram account** — for the bot control plane
+You need three things installed: **git**, **Bun**, and **Claude Code**. If you don't have them:
 
-## Installation
+| Tool | How to install |
+|------|---------------|
+| git | [git-scm.com](https://git-scm.com) (probably already on your computer) |
+| Bun | `curl -fsSL https://bun.sh/install \| bash` |
+| Claude Code | `npm install -g @anthropic-ai/claude-code` (needs an [Anthropic account](https://console.anthropic.com)) |
 
-### Option 1: install.sh (Recommended)
+Then run:
 
 ```bash
-git clone https://github.com/par1k/claude-kronus.git
-cd claude-kronus
-./scripts/install.sh
+git clone https://github.com/par1kahl/kronus-par1k.git
+cd kronus-par1k && ./scripts/install.sh
 ```
 
-The wizard will guide you through:
-1. Naming your Kronus
-2. Telegram bot token (from [@BotFather](https://t.me/BotFather))
-3. Installing agents, skills, rules
-4. Setting up the daemon
+The setup asks you 5 questions: your name, what you do, how you like to work, whether you take notes, and what would be most useful. Then it sets everything up for you.
 
-### Option 2: Docker
+That's it. You're ready.
+
+---
+
+## What Happens During Setup
+
+1. **Your name** — personalizes your AI assistant
+2. **Your profession** — configures folder structure, starter notes, and suggestions tailored to your work
+3. **How you work** — computer only, phone (Telegram), or both
+4. **Your notes** — point to existing notes, create a new knowledge base, or auto-detect past Claude conversations
+5. **Your priority** — what would help you most right now
+
+Based on your answers, Kronus:
+- Creates a knowledge base organized for your profession
+- Adds starter notes with templates relevant to your work
+- Sets up an AI profile that knows your preferences
+- (If you chose phone) Walks you through creating a Telegram bot
+- Scans your existing notes and shows your knowledge graph
+
+---
+
+## Using Kronus
+
+### From Your Computer
+
+Just run `claude` in any directory and start talking:
+
+```
+"Help me organize my research papers"
+"Build me a client intake form"
+"Review this contract and flag issues"
+"Create a weekly report template"
+```
+
+### From Your Phone (Telegram)
+
+If you set up Telegram during install:
+
+1. Start Kronus: `~/.claude/daemon/scripts/kronus-daemon.sh start`
+2. Find your Telegram user ID: message [@userinfobot](https://t.me/userinfobot)
+3. Add your ID to `~/.claude/channels/telegram/access.json` → `allowFrom`
+4. Create a Telegram group, add your bot, and send `/setup /path/to/project`
+5. Start chatting — the AI works on your project
+
+### Dashboard
+
+The dashboard starts automatically with the daemon. Open **http://localhost:8420** to see:
+- Active conversations and session status
+- AI usage and costs
+- Project overview
+
+### Knowledge Graph
+
+The knowledge graph is a separate process. Start it once after install:
 
 ```bash
-git clone https://github.com/par1k/claude-kronus.git
-cd claude-kronus
-cp config/.env.example .env    # Edit with your bot token
+cd ~/path/to/kronus/brain
+bun install    # first time only
+bun run start
+```
+
+Then open **http://localhost:4242** for a full-screen view of how your notes connect. You only need to start it when you want to use it — the daemon works without it.
+
+---
+
+## Docker Setup
+
+If you prefer Docker:
+
+```bash
+git clone https://github.com/par1kahl/kronus.git
+cd kronus
+cp config/.env.example .env    # Edit with your name and (optional) bot token
 docker-compose up -d
 ```
 
-### Option 3: Manual
+Dashboard: `http://localhost:8420`
+Knowledge Graph: `http://localhost:4242`
+
+---
+
+## Managing Kronus
 
 ```bash
-# 1. Install agents and skills
+# Start/stop phone access (Telegram)
+~/.claude/daemon/scripts/kronus-daemon.sh start
+~/.claude/daemon/scripts/kronus-daemon.sh stop
+~/.claude/daemon/scripts/kronus-daemon.sh status
+
+# Connect a new project to a Telegram group
+./scripts/kronus-init.sh --group <group_id> --path /path/to/project
+
+# Remove Kronus (keeps your notes and data)
+./scripts/install.sh --uninstall
+```
+
+---
+
+## Advanced: External Integrations
+
+Connect to other tools by setting environment variables:
+
+```bash
+export GITHUB_TOKEN="your-github-token"       # GitHub access
+export BRAVE_API_KEY="your-brave-api-key"     # Web search
+export NOTION_TOKEN="your-notion-token"       # Notion pages
+```
+
+## Advanced: Manual Installation
+
+```bash
+# Install AI capabilities
 cp -r .claude/agents/* ~/.claude/agents/
 cp -r .claude/skills/* ~/.claude/skills/
 cp -r .claude/rules/* ~/.claude/rules/
 
-# 2. Set up daemon
-git clone https://github.com/par1kahl/kronus-daemon.git ~/.claude/daemon
+# Set up phone access (optional)
+git clone https://github.com/par1kahl/kronus-par1k-daemon.git ~/.claude/daemon
 cd ~/.claude/daemon && bun install
 cd dashboard && bun install && bun run build
 
-# 3. Configure Telegram
+# Configure Telegram (optional)
 mkdir -p ~/.claude/channels/telegram/logs
-cp config/.env.example ~/.claude/channels/telegram/.env  # Add bot token
+cp config/.env.example ~/.claude/channels/telegram/.env
 cp config/projects.example.json ~/.claude/channels/telegram/projects.json
 cp config/access.example.json ~/.claude/channels/telegram/access.json
 ```
 
-## Post-Install Configuration
+## Advanced: Custom Knowledge Base
 
-### 1. Find Your Telegram User ID
-
-Send a message to [@userinfobot](https://t.me/userinfobot) on Telegram. It will reply with your user ID.
-
-### 2. Add Yourself as Admin
-
-Edit `~/.claude/channels/telegram/access.json`:
-```json
-{
-  "allowFrom": ["YOUR_USER_ID_HERE"]
-}
-```
-
-### 3. Start the Daemon
+Edit `~/.kronus/.env` to change where your notes are stored:
 
 ```bash
-~/.claude/daemon/scripts/kronus-daemon.sh start
+# Point to your existing notes folder
+BRAIN_ROOTS=/path/to/your/notes|personal,~/.claude/projects|project
+
+# Change the knowledge graph port
+BRAIN_UI_PORT=4242
 ```
-
-### 4. Connect Your First Project
-
-1. Create a Telegram group
-2. Add your bot to the group
-3. Send: `/setup /path/to/your/project`
-
-### 5. Start Chatting
-
-Send a message in the group — Claude works on your project.
-
-## Dashboard
-
-Open `http://localhost:8420` to see the web dashboard.
-
-## MCP Servers (Optional)
-
-Set environment variables for external integrations:
-
-```bash
-export GITHUB_TOKEN="your-github-token"
-export BRAVE_API_KEY="your-brave-api-key"
-export NOTION_TOKEN="your-notion-token"
-```
-
-## Daemon Management
-
-```bash
-~/.claude/daemon/scripts/kronus-daemon.sh start    # Start daemon
-~/.claude/daemon/scripts/kronus-daemon.sh stop     # Stop daemon
-~/.claude/daemon/scripts/kronus-daemon.sh status   # Check status
-~/.claude/daemon/scripts/kronus-daemon.sh restart  # Restart
-~/.claude/daemon/scripts/kronus-daemon.sh logs     # View logs
-```
-
-## Uninstall
-
-```bash
-./scripts/install.sh --uninstall
-```
-
-This removes agents, skills, and rules from `~/.claude/`. It does NOT delete your projects, sessions, or personal data.
