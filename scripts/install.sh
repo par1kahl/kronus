@@ -388,6 +388,37 @@ ENV_EOF
   log_success "Saved configuration to ~/.kronus/.env"
 fi
 
+# Domain mapping for knowledge graph note synthesis
+DOMAINS_FILE="$HOME/.kronus/domains.json"
+if [[ ! -f "$DOMAINS_FILE" ]]; then
+  if ! $DRY_RUN; then
+    # Profession-aware default domains
+    case "$PROFESSION" in
+      developer|consultant)
+        DOMAINS_JSON='{"default":"work","domains":["work","clients","personal"],"rules":[]}'
+        ;;
+      lawyer|business)
+        DOMAINS_JSON='{"default":"work","domains":["work","clients","personal","cases"],"rules":[]}'
+        ;;
+      researcher|student)
+        DOMAINS_JSON='{"default":"research","domains":["research","personal","coursework"],"rules":[]}'
+        ;;
+      writer)
+        DOMAINS_JSON='{"default":"writing","domains":["writing","personal","clients"],"rules":[]}'
+        ;;
+      *)
+        DOMAINS_JSON='{"default":"work","domains":["work","personal"],"rules":[]}'
+        ;;
+    esac
+    echo "$DOMAINS_JSON" | bun -e "
+      const d = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
+      process.stdout.write(JSON.stringify(d, null, 2) + '\n');
+    " > "$DOMAINS_FILE" 2>/dev/null || echo "$DOMAINS_JSON" > "$DOMAINS_FILE"
+    log_success "Created domain mapping (~/.kronus/domains.json)"
+    log_dim "Edit this file to customize how your knowledge graph organizes notes"
+  fi
+fi
+
 # ─── Telegram / Phone Setup ──────────────────────────────────────────────
 
 BOT_TOKEN=""
@@ -420,7 +451,7 @@ if ! $SKIP_DAEMON && $SETUP_TELEGRAM; then
     (cd "$DAEMON_DIR" && run git pull 2>/dev/null || true)
   else
     log_info "Setting up daemon..."
-    run git clone https://github.com/par1kahl/kronus-daemon.git "$DAEMON_DIR" 2>/dev/null || {
+    run git clone https://github.com/par1kahl/kronus-par1k-daemon.git "$DAEMON_DIR" 2>/dev/null || {
       log_warn "Git clone failed — copying from local"
       run mkdir -p "$DAEMON_DIR"
       run cp -r "$KRONUS_ROOT/daemon/"* "$DAEMON_DIR/" 2>/dev/null || true

@@ -13,8 +13,8 @@ You need three things installed: **git**, **Bun**, and **Claude Code**. If you d
 Then run:
 
 ```bash
-git clone https://github.com/par1kahl/kronus.git
-cd kronus && ./scripts/install.sh
+git clone https://github.com/par1kahl/kronus-par1k.git
+cd kronus-par1k && ./scripts/install.sh
 ```
 
 The setup asks you 5 questions: your name, what you do, how you like to work, whether you take notes, and what would be most useful. Then it sets everything up for you.
@@ -65,15 +65,22 @@ If you set up Telegram during install:
 
 ### Dashboard
 
-Open `http://localhost:8420` to see:
-- Active conversations
-- Knowledge graph (your notes and AI memories visualized)
+The dashboard starts automatically with the daemon. Open **http://localhost:8420** to see:
+- Active conversations and session status
 - AI usage and costs
 - Project overview
 
 ### Knowledge Graph
 
-Open `http://localhost:4242` for a full-screen view of how your notes connect to each other.
+The knowledge graph is a separate process. Start it once after install:
+
+```bash
+cd ~/path/to/kronus/brain
+bun install    # first time only
+bun run start
+```
+
+Then open **http://localhost:4242** for a full-screen view of how your notes connect. You only need to start it when you want to use it — the daemon works without it.
 
 ---
 
@@ -129,7 +136,7 @@ cp -r .claude/skills/* ~/.claude/skills/
 cp -r .claude/rules/* ~/.claude/rules/
 
 # Set up phone access (optional)
-git clone https://github.com/par1kahl/kronus-daemon.git ~/.claude/daemon
+git clone https://github.com/par1kahl/kronus-par1k-daemon.git ~/.claude/daemon
 cd ~/.claude/daemon && bun install
 cd dashboard && bun install && bun run build
 
