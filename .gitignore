@@ -82,6 +82,7 @@ demo-apps/*/node_modules/
 connect/.claude/
 hub/.claude/
 brain/.claude/
+daemon/.claude/
 
 # Internal planning docs (not for public repo)
 docs/BUILD-PLAN-*.md
@@ -100,4 +101,7 @@ TESTING_PLAN.md
 # macOS filename duplicates
 *\ 2.sh
 *\ 2.md
+*\ 2.ts
+*\ 2.tsx
+*\ 2.json
 .internal-docs-backup/
